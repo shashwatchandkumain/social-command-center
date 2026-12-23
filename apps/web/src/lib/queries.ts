@@ -1,0 +1,157 @@
+import {
+  type AccountDto,
+  type AnalyticsDto,
+  type LogDto,
+  type MediaDto,
+  type MeDto,
+  type NotificationDto,
+  type OverviewDto,
+  type Page,
+  type PostDto,
+  type RecentCaptionDto,
+  type SystemStatusDto,
+  type TargetDto,
+  type TemplateDto,
+  type UserSettings,
+  DEFAULT_TIMEZONE,
+} from '@scc/shared';
+import { keepPreviousData, QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { api, ApiError, messageOf, toQuery } from './api.ts';
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 10_000,
+      // Being signed out or misconfigured is an answer, not a hiccup.
+      retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && !(err instanceof ApiError && err.code === 'setup_required') && count < 2,
+    },
+  },
+});
+
+export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api.get<MeDto>('/me'), staleTime: 5 * 60_000 });
+export function useSettings(): UserSettings {
+  const { data } = useMe();
+  return data?.settings ?? FALLBACK;
+}
+const FALLBACK: UserSettings = {
+  timezone: DEFAULT_TIMEZONE,
+  theme: 'dark',
+  weekStartsOn: 1,
+  defaultTime: '18:00',
+  reminderMinutes: 30,
+  youtubeLeadMinutes: 60,
+  lateGraceHours: 6,
+  youtubeDefaults: { categoryId: '22', privacyStatus: 'public', madeForKids: false, notifySubscribers: true, containsSyntheticMedia: false },
+  notificationPrefs: {},
+};
+
+/** Fast while something is publishing or about to, slow otherwise. */
+function pace(items: TargetDto[] | undefined): number {
+  const soon = Date.now() + 90_000;
+  const active = items?.some(
+    (t) =>
+      ((t.status === 'uploading' || t.status === 'processing') && !t.handedOff) ||
+      (t.status !== 'published' && t.status !== 'draft' && t.status !== 'cancelled' && t.status !== 'failed' && t.scheduledAt !== null && Date.parse(t.scheduledAt) < soon && !t.awaitingManualPost),
+  );
+  return active ? 4_000 : 30_000;
+}
+
+export interface TargetFilters {
+  from?: string;
+  to?: string;
+  platform?: string;
+  accountId?: string[];
+  status?: string[];
+  search?: string;
+  sort?: string;
+  limit?: number;
+  offset?: number;
+}
+export const useTargets = (filters: TargetFilters, enabled = true) =>
+  useQuery({
+    queryKey: ['targets', filters],
+    queryFn: ({ signal }) => api.get<Page<TargetDto>>(`/targets${toQuery({ ...filters })}`, signal),
+    placeholderData: keepPreviousData,
+    refetchInterval: (q) => pace(q.state.data?.items),
+    enabled,
+  });
+export const useTarget = (id: string | null) =>
+  useQuery({
+    queryKey: ['target', id],
+    queryFn: () => api.get<TargetDto>(`/targets/${id}`),
+    enabled: id !== null,
+    refetchInterval: (q) => (q.state.data ? pace([q.state.data]) : false),
+  });
+export const useTargetLogs = (id: string | null, version: string | undefined) =>
+  useQuery({
+    queryKey: ['logs', id, version],
+    queryFn: () => api.get<LogDto[]>(`/targets/${id}/logs`),
+    enabled: id !== null,
+    placeholderData: keepPreviousData,
+  });
+
+export const useAccounts = () => useQuery({ queryKey: ['accounts'], queryFn: () => api.get<AccountDto[]>('/accounts'), refetchInterval: 60_000 });
+export const useOverview = () =>
+  useQuery({ queryKey: ['overview'], queryFn: () => api.get<OverviewDto>('/overview'), refetchInterval: (q) => pace(q.state.data?.upcomingWeek) });
+export const useDrafts = () => useQuery({ queryKey: ['drafts'], queryFn: () => api.get<PostDto[]>('/posts/drafts') });
+export const usePost = (id: string | null) =>
+  useQuery({ queryKey: ['post', id], queryFn: () => api.get<PostDto>(`/posts/${id}`), enabled: id !== null, staleTime: 0, gcTime: 0, refetchOnWindowFocus: false });
+export const useSystem = () => useQuery({ queryKey: ['system'], queryFn: () => api.get<SystemStatusDto>('/system'), refetchInterval: 60_000 });
+export const useNotifications = () =>
+  useQuery({
+    queryKey: ['notifications'],
+    queryFn: () => api.get<{ items: NotificationDto[]; unread: number }>('/notifications'),
+    refetchInterval: 20_000,
+  });
+export const useTemplates = () => useQuery({ queryKey: ['templates'], queryFn: () => api.get<TemplateDto[]>('/templates') });
+export const useRecentCaptions = (enabled: boolean) =>
+  useQuery({ queryKey: ['captions'], queryFn: () => api.get<RecentCaptionDto[]>('/captions/recent'), enabled });
+export const useAnalytics = (q: { from: string; to: string; accountId?: string }) =>
+  useQuery({ queryKey: ['analytics', q], queryFn: () => api.get<AnalyticsDto>(`/analytics${toQuery(q)}`), placeholderData: keepPreviousData });
+
+export interface MediaFilters {
+  kind?: string;
+  search?: string;
+  used?: string;
+  sort?: string;
+  limit?: number;
+}
+export const useMedia = (filters: MediaFilters, enabled = true) =>
+  useQuery({
+    queryKey: ['media', filters],
+    queryFn: ({ signal }) => api.get<Page<MediaDto>>(`/media${toQuery({ ...filters })}`, signal),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+
+const SCHEDULE_KEYS = ['targets', 'target', 'logs', 'post', 'drafts', 'overview', 'accounts', 'notifications', 'media', 'captions'];
+/** Call after anything that changes a post, so every page agrees. */
+export const refreshSchedule = () =>
+  Promise.all(SCHEDULE_KEYS.map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+
+/** A mutation that shows its error, and refreshes the schedule when it is done. */
+export function useAction<V, R>(fn: (v: V) => Promise<R>, options: { success?: string | ((r: R, v: V) => string | null); onSuccess?: (r: R, v: V) => void } = {}) {
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (r, v) => {
+      const text = typeof options.success === 'function' ? options.success(r, v) : options.success;
+      if (text) toast.success(text);
+      options.onSuccess?.(r, v);
+    },
+    onError: (err) => toast.error(messageOf(err)),
+    onSettled: () => refreshSchedule(),
+  });
+}
+
+export function useSaveSettings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: Partial<UserSettings>) => api.patch<UserSettings>('/settings', patch),
+    onSuccess: (settings) => {
+      client.setQueryData<MeDto>(['me'], (me) => (me ? { ...me, settings } : me));
+      void client.invalidateQueries({ queryKey: ['overview'] });
+    },
+    onError: (err) => toast.error(messageOf(err)),
+  });
+}
