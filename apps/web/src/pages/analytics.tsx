@@ -155,7 +155,10 @@ function Notes({ data, accounts, className }: { data: AnalyticsDto; accounts: Ac
 /** One platform at a time, because the two count views and reach differently. */
 function PlatformSection({ platform, accounts, data, period }: { platform: Platform; accounts: AccountDto[]; data: AnalyticsDto; period: { from: string; to: string } }) {
   const metrics = SHOWN[platform];
-  const [metric, setMetric] = useState<MetricKey>('views');
+  const [chosen, setMetric] = useState<MetricKey | null>(null);
+  const totals = (id: string) => data.accounts.find((a) => a.accountId === id)!.totals;
+  // Until one is chosen, chart the first number the platform has actually reported.
+  const metric = chosen ?? metrics.find((m) => accounts.some((a) => totals(a.id)[m] !== null)) ?? metrics[0]!;
   const rows = useMemo(() => {
     const byDay = new Map(data.daily.map((d) => [`${d.date}|${d.accountId}`, d.metrics]));
     const out = [];
@@ -164,7 +167,6 @@ function PlatformSection({ platform, accounts, data, period }: { platform: Platf
     return out as Array<{ label: string; title: string } & Record<string, string | number | null>>;
   }, [data, accounts, metric, period.from, period.to]);
   if (!accounts.length) return null;
-  const totals = (id: string) => data.accounts.find((a) => a.accountId === id)!.totals;
   const series = accounts.map((a) => ({ key: a.id, label: a.label, color: accountColor(a) }));
   const drawable = rows.some((r) => accounts.some((a) => r[a.id] !== null));
 
@@ -173,18 +175,18 @@ function PlatformSection({ platform, accounts, data, period }: { platform: Platf
       <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold tracking-tight">
         <PlatformIcon platform={platform} /> {PLATFORM_NAME[platform]}
       </h2>
-      <div className="grid gap-4 xl:grid-cols-[1fr_1.25fr]">
-        <Card className="overflow-x-auto">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1.25fr]">
+        <Card className="overflow-hidden">
           <CardHeader title="Totals" hint="Choose a number to chart it." />
-          <table className="w-full text-[13px]">
+          <table className="w-full table-fixed text-[13px]">
             <thead>
               <tr className="text-xs text-faint">
-                <th className="sr-only">Metric</th>
+                <th className="w-[34%]"><span className="sr-only">Metric</span></th>
                 {accounts.map((a) => (
-                  <th key={a.id} className="px-4 pb-2 text-right font-normal">
-                    <span className="inline-flex max-w-32 items-center gap-1.5">
+                  <th key={a.id} className="pr-4 pb-2 text-right font-normal">
+                    <span className="inline-flex max-w-full items-center gap-1.5">
                       <span className="size-2 shrink-0 rounded-[2px]" style={{ background: accountColor(a) }} />
-                      <span className="truncate">{a.label}</span>
+                      <span className="line-clamp-2">{a.label}</span>
                     </span>
                   </th>
                 ))}
@@ -199,7 +201,7 @@ function PlatformSection({ platform, accounts, data, period }: { platform: Platf
                     </button>
                   </th>
                   {accounts.map((a) => (
-                    <td key={a.id} className="px-4 text-right text-base font-semibold tracking-tight">
+                    <td key={a.id} className="pr-4 text-right text-base font-semibold tracking-tight">
                       <Num v={totals(a.id)[m]} />
                     </td>
                   ))}

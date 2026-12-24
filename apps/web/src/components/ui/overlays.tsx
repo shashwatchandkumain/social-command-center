@@ -93,7 +93,7 @@ export function Confirm(props: {
           </AlertDialog.Description>
           <div className="mt-5 flex justify-end gap-2">
             <AlertDialog.Cancel asChild>
-              <Button>Keep it</Button>
+              <Button>{props.danger ? 'Keep it' : 'Not yet'}</Button>
             </AlertDialog.Cancel>
             <Button
               variant={props.danger ? 'danger' : 'primary'}

@@ -285,7 +285,7 @@ function ChannelItem({ account: a, collapsed }: { account: AccountDto; collapsed
   const attention = a.status !== 'connected' && a.status !== 'disconnected';
   const link = (
     <NavLink to={`/channels/${a.id}`} className={item} aria-label={collapsed ? a.label : undefined}>
-      <AccountAvatar account={a} size={20} className={cn(a.status === 'disconnected' && 'opacity-50')} />
+      <AccountAvatar account={a} size={20} className={cn('-mx-0.5',a.status === 'disconnected' && 'opacity-50')} />
       {!collapsed && <span className={cn('flex-1 truncate', a.status === 'disconnected' && 'text-faint')}>{a.label}</span>}
       {!collapsed && attention && <TriangleAlert className="text-bad" aria-label="Needs attention" />}
     </NavLink>

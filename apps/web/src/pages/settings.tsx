@@ -46,7 +46,7 @@ export default function Settings() {
   return (
     <>
       <PageHeader title="Settings" sub="Changes are saved as you make them." />
-      <div className="grid items-start gap-8 lg:grid-cols-[180px_minmax(0,680px)]">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[180px_minmax(0,680px)]">
         <nav aria-label="Settings sections" className="sticky top-[76px] space-y-0.5 max-lg:hidden">
           {SECTIONS.map(([id, label]) => (
             <a key={id} href={`#${id}`} className={cn('block rounded-md px-2.5 py-1.5 text-[13px] text-muted hover:bg-hover hover:text-text', hash === `#${id}` && 'bg-hover text-text')}>
@@ -90,7 +90,7 @@ function Profile({ name, email }: { name: string; email: string }) {
   };
   return (
     <Section id="profile" title="Profile">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Your name">{(ids) => <Input {...ids} value={value} maxLength={80} autoComplete="name" onChange={(e) => setValue(e.target.value)} onBlur={() => void save()} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />}</Field>
         <Field label="Email">{(ids) => <Input {...ids} value={email} readOnly className="text-muted" />}</Field>
       </div>
@@ -123,7 +123,7 @@ function Scheduling({ settings: s }: { settings: UserSettings }) {
   const options = (values: number[], current: number) => [...new Set([...values, current])].sort((a, b) => a - b).map((v) => ({ value: String(v), label: span(v) }));
   return (
     <Section id="scheduling" title="Time and scheduling">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Timezone" hint="Times are stored in UTC, so changing this moves nothing.">{(ids) => <TimezonePicker {...ids} value={s.timezone} onChange={(timezone) => save.mutate({ timezone })} />}</Field>
         <Field label="Usual posting time" hint="Filled in when you create a post.">{(ids) => <Input {...ids} type="time" defaultValue={s.defaultTime} onBlur={(e) => e.target.value && e.target.value !== s.defaultTime && save.mutate({ defaultTime: e.target.value })} />}</Field>
         <Field label="Upload YouTube videos" hint="Uploaded as Private first, then released by YouTube on time.">{(ids) => <Select {...ids} value={String(s.youtubeLeadMinutes)} onChange={(v) => save.mutate({ youtubeLeadMinutes: Number(v) })} options={options(lead, s.youtubeLeadMinutes)} />}</Field>
@@ -185,7 +185,7 @@ function YoutubeDefaults({ settings }: { settings: UserSettings }) {
   const set = (patch: Partial<UserSettings['youtubeDefaults']>) => save.mutate({ youtubeDefaults: { ...d, ...patch } });
   return (
     <Section id="youtube" title="YouTube defaults" hint="Used for new posts. Every post can still differ.">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Visibility">{(ids) => <Select {...ids} value={d.privacyStatus} onChange={(v) => set({ privacyStatus: v as PrivacyStatus })} options={[{ value: 'public', label: 'Public' }, { value: 'unlisted', label: 'Unlisted' }, { value: 'private', label: 'Private' }]} />}</Field>
         <Field label="Category">{(ids) => <Select {...ids} value={d.categoryId} onChange={(categoryId) => set({ categoryId })} options={YOUTUBE_CATEGORIES.map((c) => ({ value: c.id, label: c.name }))} />}</Field>
       </div>

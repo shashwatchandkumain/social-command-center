@@ -157,7 +157,7 @@ function RescheduleButton({ target }: { target: TargetDto }) {
   if (!can.reschedule(target)) return null;
   return (
     <Tip label="Reschedule">
-      <Button variant="ghost" size="iconSm" aria-label={`Reschedule ${target.title}`} onClick={() => dialog('reschedule', target)}>
+      <Button variant="ghost" size="iconSm" className="max-sm:hidden" aria-label={`Reschedule ${target.title}`} onClick={() => dialog('reschedule', target)}>
         <CalendarClock />
       </Button>
     </Tip>

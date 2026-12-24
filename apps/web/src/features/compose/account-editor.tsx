@@ -137,7 +137,7 @@ function YoutubeFields({ draft: d, media, onChange, error, account }: FieldsProp
         error={error('cover')}
         hint={short ? 'For Shorts, YouTube shows thumbnails only in some places.' : 'JPEG or PNG, 1280 × 720 works best. Without one, YouTube picks a frame. Custom thumbnails need a phone-verified channel.'}
       />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Visibility" hint={d.privacyStatus === 'public' ? 'Uploaded early as Private, then released by YouTube on time.' : 'Uploaded at the planned time and kept this way.'}>
           {(ids) => (
             <Select

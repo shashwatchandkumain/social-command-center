@@ -98,7 +98,8 @@ function Header({ account: a }: { account: AccountDto }) {
 function Lists({ account }: { account: AccountDto }) {
   const [limit, setLimit] = useState(30);
   const dates = useDates();
-  const planned = useTargets({ accountId: [account.id], status: ['scheduled', 'uploading', 'processing', 'failed'], sort: 'scheduled_asc', limit: 200 });
+  const planned = useTargets({ accountId: [account.id], status: ['scheduled', 'uploading', 'processing'], sort: 'scheduled_asc', limit: 200 });
+  const failed = useTargets({ accountId: [account.id], status: ['failed'], sort: 'scheduled_asc', limit: 50 });
   const posted = useTargets({ accountId: [account.id], status: ['published'], sort: 'published_desc', limit });
   const noun = account.platform === 'youtube' ? 'videos' : 'posts';
   const days = useMemo(() => {
@@ -108,7 +109,13 @@ function Lists({ account }: { account: AccountDto }) {
   }, [posted.data, dates]);
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+      {failed.data && failed.data.items.length > 0 && (
+        <Card className="overflow-hidden border-bad/40 xl:col-span-2">
+          <CardHeader title="Needs your attention" aside={<span className="text-xs text-faint tnum">{failed.data.total}</span>} />
+          <div className="divide-y pb-1">{failed.data.items.map((t) => <PostRow key={t.id} target={t} showAccount={false} showStatus={false} />)}</div>
+        </Card>
+      )}
       <Card className="overflow-hidden">
         <CardHeader title={`Scheduled ${noun}`} aside={<span className="text-xs text-faint tnum">{planned.data?.total ?? ''}</span>} />
         {planned.error && !planned.data ? (
@@ -116,7 +123,7 @@ function Lists({ account }: { account: AccountDto }) {
         ) : !planned.data ? (
           <SkeletonRows rows={4} />
         ) : planned.data.items.length ? (
-          <div className="divide-y pb-1">{planned.data.items.map((t) => <PostRow key={t.id} target={t} />)}</div>
+          <div className="divide-y pb-1">{planned.data.items.map((t) => <PostRow key={t.id} target={t} showAccount={false} />)}</div>
         ) : (
           <Empty icon={<Clock />} title="Nothing scheduled" className="py-10" action={<Button asChild size="sm"><Link to={`/compose?accounts=${account.id}`}>Schedule a post</Link></Button>}>
             Upcoming {noun} for {account.label} appear here.
@@ -139,7 +146,7 @@ function Lists({ account }: { account: AccountDto }) {
                 </h3>
                 <div className="divide-y">
                   {posts.map((t) => (
-                    <PostRow key={t.id} target={t} showStatus={false} when={dates.time(t.publishedAt!)} />
+                    <PostRow key={t.id} target={t} showStatus={false} showAccount={false} when={dates.time(t.publishedAt!)} />
                   ))}
                 </div>
               </section>
@@ -154,7 +161,7 @@ function Lists({ account }: { account: AccountDto }) {
           </>
         ) : (
           <Empty icon={<CircleCheck />} title="Nothing posted yet" className="py-10">
-            {account.status === 'connected' ? 'Earlier posts are being imported. This can take a minute.' : 'Connect the account to import its earlier posts.'}
+            {account.status !== 'connected' ? 'Connect the account to import its earlier posts.' : account.lastSyncedAt ? `Published ${noun} appear here with their links.` : 'Earlier posts are being imported. This can take a minute.'}
           </Empty>
         )}
       </Card>

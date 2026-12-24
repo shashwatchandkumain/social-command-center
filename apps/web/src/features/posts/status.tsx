@@ -45,7 +45,7 @@ export function describeStatus(t: Shown): { label: string; icon: ReactNode; tone
 export function StatusBadge({ target, className }: { target: Shown; className?: string }) {
   const { label, icon, tone } = describeStatus(target);
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap [&_svg]:size-3.5 [&_svg]:shrink-0', tone, className)}>
+    <span className={cn('inline-flex items-center gap-1.5 align-middle text-xs font-medium whitespace-nowrap [&_svg]:size-3.5 [&_svg]:shrink-0', tone, className)}>
       {icon}
       {label}
     </span>

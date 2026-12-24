@@ -38,7 +38,7 @@ export default function Accounts() {
                 </Button>
               </div>
               {system && !system[p].configured && <NotConfigured platform={p} system={system} />}
-              <div className="grid gap-3 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {!accounts ? [0, 1].map((i) => <Skeleton key={i} className="h-52 rounded-xl" />) : accounts.filter((a) => a.platform === p).map((a) => <AccountCard key={a.id} account={a} ready={system?.[p].configured ?? true} />)}
               </div>
             </section>

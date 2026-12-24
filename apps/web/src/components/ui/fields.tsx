@@ -102,12 +102,12 @@ export function Switch({ className, ...props }: ComponentProps<typeof W.Root>) {
 export function SwitchRow(props: { label: ReactNode; hint?: ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   const id = useId();
   return (
-    <div className="flex items-start justify-between gap-4 py-2">
+    <div className="flex items-center justify-between gap-4 py-2">
       <label htmlFor={id} className="min-w-0 cursor-pointer">
         <span className="block text-[13px] font-medium">{props.label}</span>
         {props.hint && <span className="mt-0.5 block text-xs text-faint">{props.hint}</span>}
       </label>
-      <Switch id={id} checked={props.checked} onCheckedChange={props.onChange} disabled={props.disabled} className="mt-0.5" />
+      <Switch id={id} checked={props.checked} onCheckedChange={props.onChange} disabled={props.disabled} />
     </div>
   );
 }

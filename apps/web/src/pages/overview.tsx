@@ -76,7 +76,7 @@ function Loaded({ data, accounts }: { data: OverviewDto; accounts: AccountDto[] 
       {nothingYet && <GetStarted counts={data.counts} />}
       <Week accounts={accounts} posts={data.upcomingWeek} next={data.next} />
 
-      <div className="grid items-start gap-4 xl:grid-cols-[1.35fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.35fr_1fr]">
         <Card>
           <CardHeader title="Upcoming" aside={<MoreLink to="/queue">Open queue</MoreLink>} />
           {upcoming.length ? (
@@ -167,7 +167,7 @@ function GetStarted({ counts }: { counts: OverviewDto['counts'] }) {
   return (
     <Card>
       <CardHeader title="Get started" />
-      <ol className="grid sm:grid-cols-2">
+      <ol className="grid grid-cols-1 sm:grid-cols-2">
         {steps.map((s) => (
           <li key={s.title} className="flex items-start gap-3 border-t px-4 py-4 sm:odd:border-r">
             <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg border [&_svg]:size-4', s.done ? 'text-good' : 'text-faint')}>{s.done ? <Check /> : s.icon}</span>
@@ -195,7 +195,6 @@ function Week({ accounts, posts, next }: { accounts: AccountDto[]; posts: Target
   const now = useNow(30_000);
   const zoned = DateTime.fromMillis(now, { zone: dates.timezone });
   const days = Array.from({ length: 7 }, (_, i) => zoned.startOf('day').plus({ days: i }));
-  const nowShare = (zoned.hour * 60 + zoned.minute) / 1440;
   const cell = new Map<string, TargetDto[]>();
   for (const t of posts) {
     const key = `${t.accountId}|${dates.key(momentOf(t)!)}`;
@@ -215,7 +214,7 @@ function Week({ accounts, posts, next }: { accounts: AccountDto[]; posts: Target
         }
       />
       {/* Lanes on wide screens */}
-      <div className="hidden grid-cols-[196px_repeat(7,minmax(0,1fr))] border-t text-[13px] md:grid" role="table" aria-label="Posts for the next 7 days by account">
+      <div className="hidden grid-cols-[140px_repeat(7,minmax(0,1fr))] lg:grid-cols-[196px_repeat(7,minmax(0,1fr))] border-t text-[13px] md:grid" role="table" aria-label="Posts for the next 7 days by account">
         <div role="row" className="contents">
           <span role="columnheader" className="sr-only">Account</span>
           <span aria-hidden className="border-b" />
@@ -230,7 +229,7 @@ function Week({ accounts, posts, next }: { accounts: AccountDto[]; posts: Target
             <Link role="rowheader" to={`/channels/${a.id}`} className={cn('flex min-h-[58px] min-w-0 items-center gap-2.5 px-4 hover:bg-hover/60', row > 0 && 'border-t')}>
               <AccountAvatar account={a} size={26} />
               <span className="min-w-0">
-                <span className="block truncate text-xs font-medium">{a.label}</span>
+                <span className="line-clamp-2 text-xs font-medium">{a.label}</span>
                 {a.status !== 'connected' && <ConnectionStatus status={a.status} className="block truncate text-2xs [&>span]:mr-1 [&>span]:inline-block [&>span]:size-1.5" />}
               </span>
             </Link>
@@ -239,7 +238,6 @@ function Week({ accounts, posts, next }: { accounts: AccountDto[]; posts: Target
               const date = d.toISODate()!;
               return (
                 <div key={i} role="cell" className={cn('group/cell relative flex min-w-0 flex-col justify-center gap-1 border-l p-1', row > 0 && 'border-t', i === 0 && 'bg-hover/35')}>
-                  {i === 0 && <span aria-hidden className="pointer-events-none absolute inset-y-0 z-0 w-px bg-focus/70" style={{ left: `${nowShare * 100}%` }} />}
                   {items.slice(0, 3).map((t) => (
                     <LanePost key={t.id} target={t} />
                   ))}
@@ -308,11 +306,11 @@ function LanePost({ target: t, wide }: { target: TargetDto; wide?: boolean }) {
       title={`${t.title} · ${status.label}`}
       className={cn('relative z-[1] flex w-full min-w-0 items-center gap-1.5 rounded-md border bg-raised p-1 text-left transition-colors hover:border-line-strong', wide && 'gap-2.5 p-1.5')}
     >
-      <span className={cn('relative shrink-0 overflow-hidden rounded-[4px] bg-hover', wide ? 'h-9 w-12' : 'size-7')}>
+      <span className={cn('relative shrink-0 overflow-hidden rounded-[4px] bg-hover', wide ? 'h-9 w-12' : 'size-7 max-xl:hidden')}>
         <Picture url={t.thumbnailUrl} kind={t.mediaKind} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1 text-2xs leading-4 text-muted tnum">
+        <span className="flex items-center gap-1 text-2xs leading-4 whitespace-nowrap text-muted tnum">
           <span className={cn('[&_svg]:size-3', status.tone)} aria-label={status.label}>{status.icon}</span>
           {dates.time(momentOf(t)!)}
           {wide && <PlatformIcon platform={t.platform} slot={t.accountSlot} className="size-3" />}
@@ -348,7 +346,7 @@ function Activity({ data, accounts }: { data: OverviewDto; accounts: AccountDto[
   const most = Math.max(...data.byAccount.map((b) => b.published), 1);
   const chart = <Skeleton className="mx-4 mb-4 h-[174px]" />;
   return (
-    <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1fr]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1fr]">
       <ChartCard
         title="Posts over time"
         hint="Published per week, last 12 weeks"

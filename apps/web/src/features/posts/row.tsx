@@ -11,7 +11,7 @@ import { can, momentOf, StatusBadge } from './status.tsx';
 import { PostThumb } from './thumb.tsx';
 
 /** One post on one account, as a compact line. The whole line opens the details. */
-export function PostRow({ target: t, when, showStatus = true, trailing, className }: { target: TargetDto; when?: ReactNode; showStatus?: boolean; trailing?: ReactNode; className?: string }) {
+export function PostRow({ target: t, when, showStatus = true, showAccount = true, trailing, className }: { target: TargetDto; when?: ReactNode; showStatus?: boolean; showAccount?: boolean; trailing?: ReactNode; className?: string }) {
   const open = useOpenPost();
   const dates = useDates();
   const retry = useRetry();
@@ -24,9 +24,13 @@ export function PostRow({ target: t, when, showStatus = true, trailing, classNam
           {t.title}
         </button>
         <p className="mt-0.5 truncate text-xs text-faint">
-          {t.accountLabel}
-          <span className="mx-1.5">·</span>
           {when ?? (at ? `${dates.day(at)}, ${dates.time(at)}` : 'No time set')}
+          {showAccount && (
+            <>
+              <span className="mx-1.5">·</span>
+              {t.accountLabel}
+            </>
+          )}
         </p>
         {t.status === 'failed' && t.errorMessage && <p className="mt-1 line-clamp-2 text-xs text-bad">{t.errorMessage}</p>}
       </div>

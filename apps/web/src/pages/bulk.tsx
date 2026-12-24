@@ -161,7 +161,7 @@ function Bulk({ settings, accounts }: { settings: UserSettings; accounts: Accoun
       }}
     >
       <PageHeader title="Bulk schedule" sub={`Add many files, choose accounts once, and spread them over the days ahead. Times in ${dates.zone}.`} />
-      <div className="grid items-start gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
         <div className="space-y-4 xl:sticky xl:top-[76px]">
           <Card>
             <CardHeader title="Accounts" />

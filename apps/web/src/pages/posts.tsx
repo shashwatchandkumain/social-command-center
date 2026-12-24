@@ -1,6 +1,6 @@
 import type { TargetDto } from '@scc/shared';
 import { TARGET_STATUSES, zonedToUtcIso } from '@scc/shared';
-import { Layers, LayoutGrid, List, Plus, Rows3, Search, X } from 'lucide-react';
+import { Layers, LayoutGrid, List, ListFilter, Plus, Rows3, Search, X } from 'lucide-react';
 import { DateTime } from 'luxon';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -58,6 +58,7 @@ export default function Posts() {
     to: until ? (zonedToUtcIso(until, '00:00', dates.timezone) ?? undefined) : undefined,
     limit,
   });
+  const [more, setMore] = useState(() => ['platform', 'account', 'status', 'from', 'to'].some(get));
   const filtered = ['search', 'platform', 'account', 'status', 'from', 'to'].some(get);
 
   return (
@@ -85,6 +86,10 @@ export default function Posts() {
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-faint" />
           <Input type="search" aria-label="Search title or caption" placeholder="Title or caption" className="h-8 pl-8" value={text} onChange={(e) => setText(e.target.value)} />
         </div>
+        <Button size="sm" className="sm:hidden" aria-expanded={more} onClick={() => setMore(!more)}>
+          <ListFilter /> Filters
+        </Button>
+        <div className={cn('flex flex-wrap items-center gap-2 max-sm:order-last max-sm:w-full max-sm:[&>button]:flex-1', !more && 'max-sm:hidden')}>
         <Select size="sm" className="w-auto min-w-32" aria-label="Platform" value={get('platform') || 'all'} onChange={(platform) => set({ platform, account: '' })} options={[{ value: 'all', label: 'All platforms' }, { value: 'youtube', label: 'YouTube', icon: <PlatformIcon platform="youtube" /> }, { value: 'instagram', label: 'Instagram', icon: <PlatformIcon platform="instagram" /> }]} />
         <Select
           size="sm"
@@ -95,10 +100,11 @@ export default function Posts() {
           options={[{ value: 'all', label: 'All accounts' }, ...(accounts ?? []).filter((a) => !get('platform') || a.platform === get('platform')).map((a) => ({ value: a.id, label: a.label, icon: <PlatformIcon platform={a.platform} slot={a.slot} /> }))]}
         />
         <Select size="sm" className="w-auto min-w-32" aria-label="Status" value={get('status') || 'all'} onChange={(status) => set({ status })} options={[{ value: 'all', label: 'All statuses' }, ...TARGET_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))]} />
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 max-sm:w-full max-sm:[&>input]:flex-1">
           <Input type="date" aria-label="From date" className="h-8 w-[136px] px-2" value={get('from')} max={get('to') || undefined} onChange={(e) => set({ from: e.target.value })} />
           <span className="text-xs text-faint">to</span>
           <Input type="date" aria-label="To date" className="h-8 w-[136px] px-2" value={get('to')} min={get('from') || undefined} onChange={(e) => set({ to: e.target.value })} />
+        </div>
         </div>
         {filtered && (
           <Button variant="ghost" size="sm" onClick={() => setParams({}, { replace: true })}>
@@ -195,8 +201,8 @@ export function PostTable({ items, dateLabel = 'Date' }: { items: TargetDto[]; d
                     {t.title}
                   </button>
                   <p className={cn('mt-0.5 truncate text-xs', t.status === 'failed' ? 'text-bad' : 'text-faint')}>
-                    <span className="md:hidden">{t.accountLabel}{at && ` · ${dates.day(at)}, ${dates.time(at)}`}</span>
-                    <span className="max-md:hidden">{t.status === 'failed' ? t.errorMessage : t.caption.split('\n')[0] || ' '}</span>
+                    <span className="md:hidden">{at ? `${dates.day(at)}, ${dates.time(at)}` : 'No time set'} · {t.accountLabel}</span>
+                    <span className="max-md:hidden">{t.status === 'failed' ? t.errorMessage : t.caption.split('\n').find((line) => line.trim() && line.trim() !== t.title) || ' '}</span>
                   </p>
                 </td>
                 <td className="py-2.5 pr-4 max-md:hidden">

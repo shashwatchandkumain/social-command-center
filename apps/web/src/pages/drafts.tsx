@@ -40,7 +40,7 @@ export default function Drafts() {
           <LoadError error={error} retry={() => void refetch()} />
         </Card>
       ) : !data ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-32 rounded-xl" />)}</div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-32 rounded-xl" />)}</div>
       ) : !data.length ? (
         <Card>
           <Empty
@@ -56,7 +56,7 @@ export default function Drafts() {
           </Empty>
         </Card>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {data.map((p) => {
             const planned = p.targets.map((t) => t.scheduledAt).find((v) => v && Date.parse(v) > Date.now());
             return (

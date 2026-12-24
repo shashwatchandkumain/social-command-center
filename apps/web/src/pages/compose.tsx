@@ -94,6 +94,8 @@ function StudioForm({ initial, post, accounts, startOn }: { initial: Studio; pos
   const uploading = studio.media?.status === 'uploading' || Boolean(upload && upload.status !== 'done');
   const dirty = fingerprint(studio) !== saved || Boolean(upload && upload.status !== 'done');
 
+  /** Saving this one as a draft would take it out of the queue, so that is never offered as a way of just saving. */
+  const isScheduled = post?.targets.some((t) => t.status === 'scheduled') ?? false;
   const blocker = useBlocker(useCallback(({ currentLocation, nextLocation }) => !leaving.current && dirty && currentLocation.pathname !== nextLocation.pathname, [dirty]));
   useEffect(() => {
     if (!dirty) return;
@@ -166,7 +168,7 @@ function StudioForm({ initial, post, accounts, startOn }: { initial: Studio; pos
   return (
     <>
       <PageHeader title={post ? 'Edit post' : 'Create post'} sub="One file, separate text for every account." />
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,760px)_minmax(280px,1fr)] xl:gap-10">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,760px)_minmax(280px,1fr)] xl:gap-10">
         <div className="min-w-0 space-y-8">
           <Step n={1} title="Media" id="step-media">
             {locked.length > 0 ? (
@@ -209,7 +211,7 @@ function StudioForm({ initial, post, accounts, startOn }: { initial: Studio; pos
               </>
             }
           >
-            <ul className="grid gap-2 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {available.map((a) => {
                 const on = studio.selected.includes(a.id);
                 return (
@@ -324,7 +326,7 @@ function StudioForm({ initial, post, accounts, startOn }: { initial: Studio; pos
             {uploading && <span className="text-busy"> · file still uploading</span>}
           </p>
           <Button className="max-sm:flex-1" loading={busy === 'draft'} disabled={busy !== null} onClick={() => void submit('draft')}>
-            <FileText /> {post?.targets.some((t) => t.status === 'scheduled') ? 'Move to drafts' : 'Save draft'}
+            <FileText /> {isScheduled ? 'Move to drafts' : 'Save draft'}
           </Button>
           <Button variant="primary" className="max-sm:flex-1" onClick={openReview} disabled={busy !== null || uploading} title={uploading ? 'Wait for the upload to finish' : undefined}>
             {strict && blocked && <TriangleAlert />}
@@ -389,21 +391,27 @@ function StudioForm({ initial, post, accounts, startOn }: { initial: Studio; pos
       <Dialog
         open={blocker.state === 'blocked'}
         onOpenChange={(o) => !o && blocker.reset?.()}
-        title="Save this post first?"
+        title={isScheduled ? 'Leave without saving?' : 'Save this post first?'}
         description="You have changes that are not saved."
         className="sm:w-[min(420px,calc(100vw-32px))]"
         footer={
           <>
             <Button variant="danger" onClick={() => blocker.proceed?.()}>
-              Discard
+              Discard{isScheduled && ' changes'}
             </Button>
-            <Button variant="primary" loading={busy === 'draft'} onClick={() => void submit('draft')}>
-              Save draft
-            </Button>
+            {isScheduled ? (
+              <Button variant="primary" onClick={() => blocker.reset?.()}>
+                Keep editing
+              </Button>
+            ) : (
+              <Button variant="primary" loading={busy === 'draft'} onClick={() => void submit('draft')}>
+                Save draft
+              </Button>
+            )}
           </>
         }
       >
-        <p className="text-[13px] text-muted">Files already in your library stay there either way.</p>
+        <p className="text-[13px] text-muted">{isScheduled ? 'The post stays scheduled as it was before your changes.' : 'Files already in your library stay there either way.'}</p>
       </Dialog>
     </>
   );
