@@ -6,7 +6,7 @@ From nothing to publishing on your own accounts. Do the steps in order; each end
 | --- | --- | --- |
 | [1. Supabase](#1-supabase) | Database and sign-in | Everything |
 | [2. Storage](#2-file-storage) | A place for your videos | Everything |
-| [3. Run it locally](#3-run-it-on-your-computer) | The app on your computer | Checking steps 1 and 2 |
+| [3. Run it locally](#3-run-it-on-your-computer) | The app on your computer | Optional |
 | [4. Hosting](#4-put-it-online) | A web address | Instagram, and publishing while your computer is off |
 | [5. Google Cloud](#5-youtube) | YouTube publishing and analytics | YouTube |
 | [6. Meta](#6-instagram) | Instagram publishing and insights | Instagram |
@@ -108,13 +108,17 @@ The code is in your repository, in the folder `social-command-center`. Merge its
 
 ### A. Render, everything in one service
 
-1. In [Render](https://render.com), choose **New → Blueprint** and pick the repository.
-2. Set **Blueprint Path** to `social-command-center/render.yaml`.
-3. Fill in the values it asks for. You can leave `APP_URL` empty for now, and the Google and Instagram ones until steps 5 and 6.
-4. When it is running, copy its address, such as `https://social-command-center.onrender.com`, into `APP_URL` in the service's **Environment**, and save. Until then the page lists what is still missing.
-5. Add that address in Supabase (step 1.4) and in the storage policy (step 2.3).
+You can do this without running anything on your own computer.
 
-`render.yaml` uses the `starter` plan, which is paid and always on. Check the current price before confirming, or change it to `free` and read the next part.
+1. In [Render](https://render.com), choose **New → Blueprint** and pick the repository and branch.
+2. Set **Blueprint Path** to `social-command-center/render.yaml`.
+3. Fill in the values it asks for. Leave the Google and Instagram ones empty until steps 5 and 6.
+4. When it is running, copy its address, such as `https://social-command-center.onrender.com`. Wherever this guide says `YOUR-APP-ADDRESS`, use yours.
+5. Add that address in Supabase (step 1.4) and in the storage policy (step 2.3).
+6. Render created `TOKEN_ENCRYPTION_KEY` for you. Copy it from the service's **Environment** page into your password manager.
+7. `render.yaml` uses the free plan, so do the next part too. If you would rather pay for a server that never sleeps, change the plan to `starter` and skip it.
+
+With your own domain, add `APP_URL` with that address under **Environment**.
 
 **Keeping a free server awake.** A free Render service sleeps after 15 minutes without visitors, and a sleeping server publishes nothing. Your database can wake it. In Supabase, enable the `pg_cron` and `pg_net` extensions under **Database → Extensions**, then run this in the SQL editor:
 

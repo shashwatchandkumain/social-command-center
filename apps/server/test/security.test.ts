@@ -145,6 +145,16 @@ describe('starting without settings', () => {
     server.closeAllConnections();
     server.close();
   });
+  it('uses the address its host gives it, unless one is set', () => {
+    const { APP_URL: _, ...rest } = valid;
+    const address = (env: NodeJS.ProcessEnv) => {
+      const loaded = loadConfig(env);
+      return 'config' in loaded ? loaded.config.APP_URL : loaded.problems;
+    };
+    expect(address({ ...rest, APP_URL: '', RENDER_EXTERNAL_URL: 'https://x.onrender.com' })).toBe('https://x.onrender.com');
+    expect(address({ ...valid, RENDER_EXTERNAL_URL: 'https://x.onrender.com' })).toBe('https://app.example.com');
+    expect(address(rest)).toEqual([{ name: 'APP_URL', problem: 'Not set' }]);
+  });
   it('refuses the sandbox in production', () => {
     const loaded = loadConfig({ ...valid, NODE_ENV: 'production', SANDBOX_PLATFORM_URL: 'http://localhost:4999' });
     expect('problems' in loaded && loaded.problems.map((p) => p.name)).toEqual(['SANDBOX_PLATFORM_URL']);

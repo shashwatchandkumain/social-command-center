@@ -77,6 +77,8 @@ export interface SetupProblem {
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): { config: Config } | { problems: SetupProblem[] } {
   // An empty value in a .env file means "not set".
   const present = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ''));
+  // Render tells a service its own address, so there it only has to be set for a custom domain.
+  present.APP_URL ??= present.RENDER_EXTERNAL_URL;
   const parsed = schema.safeParse(present);
   if (!parsed.success) {
     return {

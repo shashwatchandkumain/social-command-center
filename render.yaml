@@ -5,9 +5,9 @@ services:
     name: social-command-center
     runtime: node
     rootDir: social-command-center
-    # "starter" is a paid plan that never sleeps. "free" also works, but sleeps when nobody visits:
-    # see "Keeping a free server awake" in docs/SETUP.md, or posts will go out late.
-    plan: starter
+    # A free service sleeps when nobody visits, and then posts go out late. Follow "Keeping a free
+    # server awake" in docs/SETUP.md, or change this to "starter", which is paid and never sleeps.
+    plan: free
     region: singapore
     buildCommand: npm ci --include=dev && npm run build
     startCommand: node --enable-source-maps apps/server/dist/index.js
@@ -18,9 +18,10 @@ services:
       - { key: SERVE_WEB, value: "true" }
       - { key: WORKER_MODE, value: embedded }
       - { key: S3_REGION, value: auto }
-      - { key: APP_URL, sync: false }
+      # Render makes this one up. Keep a copy: without it, every account has to be connected again.
+      - { key: TOKEN_ENCRYPTION_KEY, generateValue: true }
+      # The app finds its own address. Add APP_URL only if you use your own domain.
       - { key: ALLOWED_EMAILS, sync: false }
-      - { key: TOKEN_ENCRYPTION_KEY, sync: false }
       - { key: DATABASE_URL, sync: false }
       - { key: SUPABASE_URL, sync: false }
       - { key: SUPABASE_PUBLISHABLE_KEY, sync: false }
