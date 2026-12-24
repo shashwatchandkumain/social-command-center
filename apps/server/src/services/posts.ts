@@ -87,7 +87,6 @@ function assertCanPublish(account: AccountLite, now: boolean): void {
 
 async function writePost(app: App, sql: Db, userId: string, input: PostInput, postId: string | null): Promise<string> {
   const now = app.now();
-  const settings = await getSettings(sql, userId);
   const drafting = input.action === 'draft';
 
   if (!drafting && !input.targets.length) throw invalid('no_accounts', 'Choose at least one account.');
@@ -95,10 +94,13 @@ async function writePost(app: App, sql: Db, userId: string, input: PostInput, po
   if (new Set(ids).size !== ids.length) throw invalid('duplicate_account', 'Each account can only be chosen once per post.');
 
   // Every id below comes from the browser, so each is looked up within this user's own rows.
-  const accountRows = await sql`select id, platform, label, status, status_reason from scc.social_accounts where user_id = ${userId} and id = any(${ids}::uuid[])`;
-  const accounts = new Map((accountRows as unknown as AccountLite[]).map((a) => [a.id, a]));
   const assetIds = [input.mediaAssetId, ...input.targets.map((t) => t.coverAssetId)].filter((v): v is string => v !== null);
-  const media = await findMedia(sql, userId, [...new Set(assetIds)]);
+  const [settings, accountRows, media] = await Promise.all([
+    getSettings(sql, userId),
+    sql`select id, platform, label, status, status_reason from scc.social_accounts where user_id = ${userId} and id = any(${ids}::uuid[])`,
+    findMedia(sql, userId, [...new Set(assetIds)]),
+  ]);
+  const accounts = new Map((accountRows as unknown as AccountLite[]).map((a) => [a.id, a]));
   for (const id of assetIds) if (!media.has(id)) throw notFound('File');
   const file = input.mediaAssetId ? media.get(input.mediaAssetId)! : null;
 
@@ -123,6 +125,7 @@ async function writePost(app: App, sql: Db, userId: string, input: PostInput, po
   }
 
   const problems: Array<{ accountId: string; issues: ReturnType<typeof checkTarget> }> = [];
+  const accepted: Array<{ t: TargetInput; scheduledAt: Date | null }> = [];
   for (const t of input.targets) {
     const account = accounts.get(t.accountId);
     if (!account || account.platform !== t.platform) throw notFound('Account');
@@ -141,13 +144,20 @@ async function writePost(app: App, sql: Db, userId: string, input: PostInput, po
         if (issues.length) problems.push({ accountId: account.id, issues });
       }
     }
-    const id = await upsertTarget(sql, userId, postId, t, drafting ? 'draft' : 'scheduled', scheduledAt);
-    if (drafting) await cancelJobs(sql, { targetId: id });
-    else await schedulePublish(sql, userId, id, startTime(t, scheduledAt!, settings, now));
+    accepted.push({ t, scheduledAt });
   }
   if (problems.length)
     throw invalid('content_invalid', problems[0]!.issues[0]!.message, { targets: problems });
   if (!drafting && file && file.status !== 'ready') throw invalid('media_not_ready', 'The file is still uploading. Wait for it to finish.');
+
+  const saved = postId;
+  await Promise.all(
+    accepted.map(async ({ t, scheduledAt }) => {
+      const id = await upsertTarget(sql, userId, saved, t, drafting ? 'draft' : 'scheduled', scheduledAt);
+      if (drafting) await cancelJobs(sql, { targetId: id });
+      else await schedulePublish(sql, userId, id, startTime(t, scheduledAt!, settings, now));
+    }),
+  );
   return postId;
 }
 
@@ -166,15 +176,11 @@ async function upsertTarget(sql: Db, userId: string, postId: string, t: TargetIn
 }
 
 export async function createPost(app: App, userId: string, input: PostInput): Promise<PostDto> {
-  if (input.clientToken) {
-    const [seen] = await app.sql`select id from scc.posts where user_id = ${userId} and client_token = ${input.clientToken}`;
-    if (seen) return getPost(app, userId, seen.id);
-  }
   try {
     const id = await app.sql.begin((sql) => writePost(app, sql, userId, input, null));
     return getPost(app, userId, id);
   } catch (err) {
-    // Two identical submits raced. The first one won, so return its post.
+    // The same submit arrived twice. The first one won, so return its post.
     if ((err as { code?: string }).code === '23505' && input.clientToken) {
       const [seen] = await app.sql`select id from scc.posts where user_id = ${userId} and client_token = ${input.clientToken}`;
       if (seen) return getPost(app, userId, seen.id);
@@ -207,9 +213,11 @@ export async function bulkSchedule(app: App, userId: string, input: BulkInput): 
 }
 
 export async function getPost(app: App, userId: string, id: string): Promise<PostDto> {
-  const [post] = await app.sql`select id, title, source, media_asset_id, created_at, updated_at from scc.posts where id = ${id} and user_id = ${userId}`;
+  const [[post], targets] = await Promise.all([
+    app.sql`select id, title, source, media_asset_id, created_at, updated_at from scc.posts where id = ${id} and user_id = ${userId}`,
+    selectTargets(app, app.sql`t.post_id = ${id} and t.user_id = ${userId}`, app.sql`order by a.platform desc, a.slot`),
+  ]);
   if (!post) throw notFound('Post');
-  const targets = await selectTargets(app, app.sql`t.post_id = ${id} and t.user_id = ${userId}`, app.sql`order by a.platform desc, a.slot`);
   return {
     id: post.id,
     title: post.title,
@@ -289,18 +297,23 @@ export async function rescheduleTarget(app: App, userId: string, id: string, at:
     const now = app.now();
     const t = await lockTarget(sql, userId, id);
     assertFuture(at, now);
+    const log = () => writeLog(sql, { userId, targetId: id, accountId: t.accountId, event: 'rescheduled', message: `Moved to ${at.toISOString()}.` });
     if (t.status === 'draft') {
       await sql`update scc.post_targets set scheduled_at = ${at} where id = ${id}`;
       return;
     }
     if (isEditable(t)) {
-      await lockIdleJob(sql, t);
+      const [settings] = await Promise.all([getSettings(sql, userId), lockIdleJob(sql, t)]);
       await assertReady(sql, userId, t, false);
-      await sql`
-        update scc.post_targets set status = 'scheduled', scheduled_at = ${at}, publish_state = '{}', progress = null,
-          platform_post_id = null, error_code = null, error_message = null, retryable = false, warnings = '{}', reminded_at = null
-        where id = ${id}`;
-      await schedulePublish(sql, userId, id, startTime(t, at, await getSettings(sql, userId), now));
+      await Promise.all([
+        sql`
+          update scc.post_targets set status = 'scheduled', scheduled_at = ${at}, publish_state = '{}', progress = null,
+            platform_post_id = null, error_code = null, error_message = null, retryable = false, warnings = '{}', reminded_at = null
+          where id = ${id}`,
+        schedulePublish(sql, userId, id, startTime(t, at, settings, now)),
+        log(),
+      ]);
+      return;
     } else if (isHeld(t)) {
       await changeYoutubeRelease(app, sql, t, at);
       await sql`update scc.post_targets set scheduled_at = ${at} where id = ${id}`;
@@ -327,7 +340,7 @@ export async function rescheduleTarget(app: App, userId: string, id: string, at:
     } else {
       throw conflict('busy', `This post is already with ${PLATFORM_NAME[t.platform]}, so its time cannot change.`);
     }
-    await writeLog(sql, { userId, targetId: id, accountId: t.accountId, event: 'rescheduled', message: `Moved to ${at.toISOString()}.` });
+    await log();
   };
   await (tx ? run(tx) : app.sql.begin(run));
 }

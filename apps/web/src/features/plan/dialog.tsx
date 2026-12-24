@@ -76,7 +76,11 @@ function Form({ title, open, close, accounts, post, initial }: { title: string; 
       const body = toPost(form, accounts, post, dates.timezone);
       return post ? api.put<PostDto>(`/posts/${post.id}`, body) : api.post<PostDto>('/posts', { ...body, clientToken: token.current });
     },
-    { success: () => (post ? 'Plan saved.' : `On your calendar for ${dates.full(planTime(form, form.accounts[0]!, dates.timezone)!)}.`) },
+    {
+      success: () => (post ? 'Plan saved.' : `On your calendar for ${dates.full(planTime(form, form.accounts[0]!, dates.timezone)!)}.`),
+      // Closes once it is saved. The calendar behind it catches up a moment later.
+      onSuccess: close,
+    },
   );
   const chosen = accounts.filter((a) => form.accounts.includes(a.id));
   const settled = new Set(post?.targets.filter((t) => !isOpen(t)).map((t) => t.accountId));
@@ -122,7 +126,7 @@ function Form({ title, open, close, accounts, post, initial }: { title: string; 
           setStrict(true);
           if (!ready || save.isPending) return;
           if (!post) localStorage.setItem(LAST_USED, JSON.stringify(form.accounts));
-          save.mutate(undefined, { onSuccess: close });
+          save.mutate(undefined);
         }}
       >
         <Field label="What are you posting?" error={strict && !form.title.trim() ? 'Give it a name you will recognise.' : undefined}>

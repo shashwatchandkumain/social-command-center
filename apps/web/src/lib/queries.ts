@@ -31,7 +31,18 @@ export const queryClient = new QueryClient({
   },
 });
 
-export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api.get<MeDto>('/me'), staleTime: 5 * 60_000 });
+const ME = { queryKey: ['me'], queryFn: () => api.get<MeDto>('/me'), staleTime: 5 * 60_000 };
+const ACCOUNTS = { queryKey: ['accounts'], queryFn: () => api.get<AccountDto[]>('/accounts') };
+const OVERVIEW = { queryKey: ['overview'], queryFn: () => api.get<OverviewDto>('/overview') };
+const SYSTEM = { queryKey: ['system'], queryFn: () => api.get<SystemStatusDto>('/system') };
+
+/** Asks for what every signed-in page needs at once, instead of one after the other as the page builds up. */
+export function preload() {
+  if (/^\/(login|signup|forgot-password|reset-password|privacy|auth|oauth)(\/|$)/.test(window.location.pathname)) return;
+  for (const query of [ME, ACCOUNTS, OVERVIEW, SYSTEM]) void queryClient.prefetchQuery<unknown>(query);
+}
+
+export const useMe = () => useQuery(ME);
 export function useSettings(): UserSettings {
   const { data } = useMe();
   return data?.settings ?? FALLBACK;
@@ -93,13 +104,13 @@ export const useTargetLogs = (id: string | null, version: string | undefined) =>
     placeholderData: keepPreviousData,
   });
 
-export const useAccounts = () => useQuery({ queryKey: ['accounts'], queryFn: () => api.get<AccountDto[]>('/accounts'), refetchInterval: 60_000 });
+export const useAccounts = () => useQuery({ ...ACCOUNTS, refetchInterval: 60_000 });
 export const useOverview = () =>
-  useQuery({ queryKey: ['overview'], queryFn: () => api.get<OverviewDto>('/overview'), refetchInterval: (q) => pace(q.state.data?.next ? [q.state.data.next] : []) });
+  useQuery({ ...OVERVIEW, refetchInterval: (q) => pace(q.state.data?.next ? [q.state.data.next] : []) });
 export const useDrafts = () => useQuery({ queryKey: ['drafts'], queryFn: () => api.get<PostDto[]>('/posts/drafts') });
 export const usePost = (id: string | null) =>
   useQuery({ queryKey: ['post', id], queryFn: () => api.get<PostDto>(`/posts/${id}`), enabled: id !== null, staleTime: 0, gcTime: 0, refetchOnWindowFocus: false });
-export const useSystem = () => useQuery({ queryKey: ['system'], queryFn: () => api.get<SystemStatusDto>('/system'), refetchInterval: 60_000 });
+export const useSystem = () => useQuery({ ...SYSTEM, refetchInterval: 60_000 });
 export const useNotifications = () =>
   useQuery({
     queryKey: ['notifications'],

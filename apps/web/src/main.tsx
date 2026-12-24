@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Toaster } from 'sonner';
 import { App } from './app.tsx';
 import { TipProvider } from './components/ui/overlays.tsx';
-import { queryClient } from './lib/queries.ts';
+import { preload, queryClient } from './lib/queries.ts';
 import { useUi } from './lib/ui-state.ts';
 import './styles.css';
 
@@ -20,6 +20,7 @@ function Toasts() {
   );
 }
 
+preload();
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={queryClient}>
     <TipProvider delayDuration={350}>

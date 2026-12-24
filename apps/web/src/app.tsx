@@ -9,7 +9,10 @@ import { AuthPage } from './pages/auth.tsx';
 import { AuthCallback, OAuthCallback } from './pages/callbacks.tsx';
 import { SetupScreen } from './pages/setup-screen.tsx';
 
-const CalendarPage = lazy(() => import('./pages/calendar.tsx'));
+const loadCalendar = () => import('./pages/calendar.tsx');
+const CalendarPage = lazy(loadCalendar);
+// The page people open the site on should not wait for the sign-in check before it starts loading.
+if (window.location.pathname === '/') void loadCalendar().catch(() => undefined);
 const Posts = lazy(() => import('./pages/posts.tsx'));
 const Compose = lazy(() => import('./pages/compose.tsx'));
 const Bulk = lazy(() => import('./pages/bulk.tsx'));

@@ -20,8 +20,11 @@ export const LEASE_SECONDS = 120;
  * transaction, so a post and its job are saved together or not at all.
  */
 export async function schedulePublish(sql: Db, userId: string, targetId: string, runAt: Date): Promise<void> {
-  await cancelJobs(sql, { targetId });
-  await sql`insert into scc.scheduled_jobs (user_id, kind, target_id, run_at) values (${userId}, 'publish', ${targetId}, ${runAt})`;
+  // Sent together. The connection runs them in this order.
+  await Promise.all([
+    cancelJobs(sql, { targetId }),
+    sql`insert into scc.scheduled_jobs (user_id, kind, target_id, run_at) values (${userId}, 'publish', ${targetId}, ${runAt})`,
+  ]);
 }
 
 /** Leaves an existing job alone unless the new time is earlier. */

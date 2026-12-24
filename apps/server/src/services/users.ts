@@ -1,4 +1,5 @@
 import { youtubeMetadataSchema, type MeDto, type SettingsPatch, type UserSettings } from '@scc/shared';
+import type { Row } from 'postgres';
 import type { App } from '../context.ts';
 import type { Db } from '../db.ts';
 
@@ -26,13 +27,16 @@ export async function ensureUser(app: App, user: { id: string; email: string }):
   });
 }
 
-export async function getSettings(sql: Db, userId: string): Promise<UserSettings> {
-  const [row] = await sql`
-    select timezone, theme, week_starts_on, default_time, reminder_minutes, youtube_lead_minutes, late_grace_hours,
-           youtube_defaults, notification_prefs
-    from scc.user_settings where user_id = ${userId}`;
+const settingsColumns = (sql: Db) => sql`
+  s.timezone, s.theme, s.week_starts_on, s.default_time, s.reminder_minutes, s.youtube_lead_minutes, s.late_grace_hours,
+  s.youtube_defaults, s.notification_prefs`;
+function toSettings(row: Row | undefined): UserSettings {
   const { tags: _tags, ...defaults } = youtubeMetadataSchema.parse(row?.youtubeDefaults ?? {});
   return { ...(row as unknown as UserSettings), youtubeDefaults: defaults };
+}
+export async function getSettings(sql: Db, userId: string): Promise<UserSettings> {
+  const [row] = await sql`select ${settingsColumns(sql)} from scc.user_settings s where s.user_id = ${userId}`;
+  return toSettings(row);
 }
 
 export async function updateSettings(app: App, userId: string, patch: SettingsPatch): Promise<UserSettings> {
@@ -48,16 +52,22 @@ export async function updateSettings(app: App, userId: string, patch: SettingsPa
   return getSettings(sql, userId);
 }
 
-export async function getMe(app: App, userId: string): Promise<MeDto> {
-  const [user] = await app.sql`select id, email, display_name from scc.users where id = ${userId}`;
-  return {
-    user: user as unknown as MeDto['user'],
-    settings: await getSettings(app.sql, userId),
-    sandbox: app.config.sandbox,
-  };
+/** Every page waits for this, so a known user takes one query. */
+export async function getMe(app: App, user: { id: string; email: string }): Promise<MeDto> {
+  const { sql } = app;
+  const find = () => sql`
+    select u.id, u.email, u.display_name, ${settingsColumns(sql)}
+    from scc.users u join scc.user_settings s on s.user_id = u.id where u.id = ${user.id}`;
+  let [row] = await find();
+  if (row?.email !== user.email) {
+    await ensureUser(app, user);
+    [row] = await find();
+  }
+  const { id, email, displayName, ...settings } = row!;
+  return { user: { id, email, displayName }, settings: toSettings(settings), sandbox: app.config.sandbox };
 }
 
-export async function updateProfile(app: App, userId: string, displayName: string): Promise<MeDto> {
-  await app.sql`update scc.users set display_name = ${displayName} where id = ${userId}`;
-  return getMe(app, userId);
+export async function updateProfile(app: App, user: { id: string; email: string }, displayName: string): Promise<MeDto> {
+  await app.sql`update scc.users set display_name = ${displayName} where id = ${user.id}`;
+  return getMe(app, user);
 }

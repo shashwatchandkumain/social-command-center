@@ -6,11 +6,13 @@ export type { Sql, TransactionSql };
 
 export function connect(url: string, options: { ssl: boolean; max?: number }): Sql {
   return postgres(url, {
-    max: options.max ?? 10,
+    // A free Supabase project takes 15 connections, and during an update the old and the new server overlap.
+    max: options.max ?? 7,
     ssl: options.ssl ? 'require' : false,
-    // Supabase's transaction pooler does not support prepared statements.
-    prepare: false,
-    idle_timeout: 60,
+    // Prepared statements halve the trips to the database. Supabase's transaction pooler (port 6543) does not support them.
+    prepare: !/:6543\b/.test(url),
+    // Opening a connection takes several trips, so an open one is worth keeping for a while.
+    idle_timeout: 15 * 60,
     connect_timeout: 20,
     onnotice: () => {},
     transform: { column: { from: postgres.toCamel, to: postgres.fromCamel }, undefined: null },

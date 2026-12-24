@@ -40,11 +40,8 @@ export function apiRoutes(app: App): Router {
   const r = Router();
 
   // ── Me, settings, system ──
-  r.get('/me', async (req, res) => {
-    await users.ensureUser(app, req.user!);
-    res.json(await users.getMe(app, userId(req)));
-  });
-  r.patch('/me', async (req, res) => void res.json(await users.updateProfile(app, userId(req), parse(profilePatchSchema, req.body).displayName)));
+  r.get('/me', async (req, res) => void res.json(await users.getMe(app, req.user!)));
+  r.patch('/me', async (req, res) => void res.json(await users.updateProfile(app, req.user!, parse(profilePatchSchema, req.body).displayName)));
   r.patch('/settings', async (req, res) => void res.json(await users.updateSettings(app, userId(req), parse(settingsPatchSchema, req.body))));
   r.get('/system', async (_req, res) => void res.json(await insights.getSystemStatus(app)));
   r.get('/overview', async (req, res) => void res.json(await insights.getOverview(app, userId(req))));
