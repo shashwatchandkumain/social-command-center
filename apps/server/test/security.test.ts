@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AccountDto, MediaDto } from '@scc/shared';
+import { databaseProblem } from '../src/boot.ts';
 import { loadConfig } from '../src/config.ts';
 import { createSetupServer } from '../src/server.ts';
 import { APP_URL, at, Client, connect, createHarness, HOUR, igTarget, jpeg, makePost, uploadFile, uploadVideo, ytTarget, type Harness } from './harness.ts';
@@ -155,6 +156,24 @@ describe('starting without settings', () => {
     expect(address({ ...rest, APP_URL: '', RENDER_EXTERNAL_URL: 'https://x.onrender.com' })).toBe('https://x.onrender.com');
     expect(address({ ...valid, RENDER_EXTERNAL_URL: 'https://x.onrender.com' })).toBe('https://app.example.com');
     expect(address(rest)).toEqual([{ name: 'APP_URL', problem: 'Not set' }]);
+  });
+  it('explains the usual mix-ups when values are pasted', () => {
+    const problem = (env: NodeJS.ProcessEnv) => {
+      const loaded = loadConfig({ ...valid, ...env });
+      return 'problems' in loaded ? loaded.problems.map((p) => `${p.name}: ${p.problem}`).join() : loaded.config;
+    };
+    expect(problem({ DATABASE_URL: 'postgresql://postgres.x:[YOUR-PASSWORD]@h:5432/postgres' })).toMatch(/^DATABASE_URL: Replace \[YOUR-PASSWORD\]/);
+    expect(problem({ DATABASE_URL: 'https://x.supabase.co' })).toMatch(/^DATABASE_URL: .*Session pooler/);
+    const legacy = `x.${Buffer.from('{"role":"service_role"}').toString('base64url')}.y`;
+    for (const key of ['sb_secret_abcdefgh', legacy]) {
+      expect(problem({ SUPABASE_PUBLISHABLE_KEY: key })).toMatch(/^SUPABASE_PUBLISHABLE_KEY: This is the secret key/);
+      expect(problem({ SUPABASE_PUBLISHABLE_KEY: key })).not.toContain(key);
+    }
+    expect(problem({ SUPABASE_PUBLISHABLE_KEY: ' sb_publishable_abc\n', SUPABASE_URL: 'https://x.supabase.co/rest/v1/' })).toMatchObject({
+      SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_abc',
+      SUPABASE_URL: 'https://x.supabase.co',
+    });
+    expect(databaseProblem({ code: '3F000' })).toMatch(/not the database of a Supabase project/);
   });
   it('refuses the sandbox in production', () => {
     const loaded = loadConfig({ ...valid, NODE_ENV: 'production', SANDBOX_PLATFORM_URL: 'http://localhost:4999' });

@@ -7,8 +7,9 @@ import { createSetupServer } from './server.ts';
 /** What to fix, in words. Details go to the log only, because the setup page is public. */
 export function databaseProblem(err: unknown): string | null {
   const code = String((err as { code?: unknown }).code ?? '');
-  if (['ENOTFOUND', 'EAI_AGAIN', 'EINVAL'].includes(code)) return 'The database address in this setting does not exist. Copy it again from Supabase.';
+  if (['ENOTFOUND', 'EAI_AGAIN', 'EINVAL'].includes(code)) return 'This database address does not exist. Copy the “Session pooler” address from Supabase again, and check for special characters in the password.';
   if (['28P01', '28000', 'XX000', 'SASL_SIGNATURE_MISMATCH'].includes(code)) return 'The database refused this user or password. Check the password inside the address.';
+  if (['3F000', '42704'].includes(code)) return 'This is not the database of a Supabase project. Copy the address from Supabase.';
   if (code === '3D000') return 'There is no database with this name.';
   if (['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH', 'CONNECT_TIMEOUT', 'CONNECTION_CLOSED', '57P03', '53300'].includes(code))
     return 'The database does not answer. If it is starting up, wait a moment. If not, check this address. Supabase needs its “Session pooler” address on hosts without IPv6.';

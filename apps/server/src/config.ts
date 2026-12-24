@@ -12,6 +12,16 @@ const optional = z
   .transform((v) => v || undefined);
 const url = z.url().transform((v) => v.replace(/\/+$/, ''));
 
+/** Supabase's all-powerful key, in its new or old form. This app must never hold it. */
+function isSecretKey(key: string): boolean {
+  if (key.startsWith('sb_secret_')) return true;
+  try {
+    return JSON.parse(Buffer.from(key.split('.')[1] ?? '', 'base64url').toString()).role === 'service_role';
+  } catch {
+    return false;
+  }
+}
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().default(4000),
@@ -25,12 +35,19 @@ const schema = z.object({
     .transform((v) => v.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean))
     .refine((v) => v.length > 0, 'List at least one email address.'),
 
-  DATABASE_URL: z.string().startsWith('postgres'),
+  DATABASE_URL: z
+    .string()
+    .regex(/^postgres(ql)?:\/\//, 'This should start with postgresql://. Copy the “Session pooler” address from Supabase.')
+    .refine((v) => !/\[YOUR-PASSWORD\]/i.test(v), 'Replace [YOUR-PASSWORD] with your database password, without the brackets.'),
   DATABASE_SSL: bool(true),
   AUTO_MIGRATE: bool(true),
 
-  SUPABASE_URL: url,
-  SUPABASE_PUBLISHABLE_KEY: z.string().min(10),
+  // Some pages in Supabase show the address with the path of its data API.
+  SUPABASE_URL: url.transform((v) => v.replace(/\/rest\/v1$/, '')),
+  SUPABASE_PUBLISHABLE_KEY: z
+    .string()
+    .min(10)
+    .refine((v) => !isSecretKey(v), 'This is the secret key. Use the publishable key (sb_publishable_…), and replace the secret one in Supabase.'),
   /** Only for older Supabase projects that still sign sessions with a shared secret. */
   SUPABASE_JWT_SECRET: optional,
 
@@ -75,8 +92,8 @@ export interface SetupProblem {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): { config: Config } | { problems: SetupProblem[] } {
-  // An empty value in a .env file means "not set".
-  const present = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ''));
+  // An empty value in a .env file means "not set". Pasted values often bring a space or a line break along.
+  const present = Object.fromEntries(Object.entries(env).map(([k, v]) => [k, v?.trim()]).filter(([, v]) => v)) as NodeJS.ProcessEnv;
   // Render tells a service its own address, so there it only has to be set for a custom domain.
   present.APP_URL ??= present.RENDER_EXTERNAL_URL;
   const parsed = schema.safeParse(present);

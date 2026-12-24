@@ -6,8 +6,8 @@ const HELP: Record<string, string> = {
   APP_URL: 'The address of this website, such as https://your-app.vercel.app',
   ALLOWED_EMAILS: 'Your email address. Only listed people can sign in.',
   DATABASE_URL: 'Supabase: Connect, then Session pooler, then the URI.',
-  SUPABASE_URL: 'Supabase: Project Settings, then Data API, then Project URL.',
-  SUPABASE_PUBLISHABLE_KEY: 'Supabase: Project Settings, then API Keys, then the publishable key.',
+  SUPABASE_URL: 'Supabase: Connect shows it as the Project URL.',
+  SUPABASE_PUBLISHABLE_KEY: 'Supabase: Settings, then API Keys, then the publishable key.',
   TOKEN_ENCRYPTION_KEY: 'Create one with: npm run keygen',
 };
 

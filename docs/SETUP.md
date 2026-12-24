@@ -18,10 +18,11 @@ Secrets belong in `.env` on your computer and in your host's environment setting
 
 ## 1. Supabase
 
-1. Create a project at [supabase.com](https://supabase.com). Choose a region near you, such as Mumbai, and save the database password.
+1. Create a project at [supabase.com](https://supabase.com). Choose **Singapore** as the region, the same as the server in `render.yaml`, because the two talk to each other all the time. Save the database password. One made of letters and numbers only is the easiest.
 2. **Database address.** Open **Connect** and copy the **Session pooler** URI (port `5432`) into `DATABASE_URL`. Replace `[YOUR-PASSWORD]`. If the password has characters like `@`, `#` or `/`, percent-encode them. Do not use the direct address: it works over IPv6 only on the free plan, and many hosts have no IPv6. Do not use the transaction pooler on port `6543`.
-3. **Project address and key.** In the project settings, copy the project URL into `SUPABASE_URL` and the **publishable** key (`sb_publishable_…`, or the older `anon` key) into `SUPABASE_PUBLISHABLE_KEY`. The app never needs the secret or `service_role` key.
-4. **Links in emails.** Under **Authentication → URL Configuration**, set **Site URL** to your `APP_URL`, and add these **Redirect URLs**:
+3. **Project address and key.** **Connect** also shows the project URL and the **publishable** key (`sb_publishable_…`, or the older `anon` key). All keys are under **Settings → API Keys**. Copy them into `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. The app never needs the secret or `service_role` key, and refuses to start with one.
+4. **Your login.** Under **Authentication → Users**, press **Add user → Create new user**. Enter your email and a password, and leave **Auto Confirm User** on. No email is needed this way.
+5. **Links in emails.** The app sends a link when you forget your password. When you know the address of your app, go to **Authentication → URL Configuration**. Set **Site URL** to your `APP_URL`, and add these **Redirect URLs**:
 
    ```
    http://localhost:5173/auth/callback
@@ -30,11 +31,11 @@ Secrets belong in `.env` on your computer and in your host's environment setting
    https://YOUR-APP-ADDRESS/auth/callback?next=reset
    ```
 
-5. **Email.** Supabase's built-in email only delivers to members of your Supabase organization, and only two messages an hour. That is enough if you sign up here with the same email you use for Supabase. Otherwise add your own SMTP sender under **Authentication → Emails**.
+6. **Email.** Supabase's built-in email only delivers to members of your Supabase organization, and only two messages an hour. That is enough if your login uses the same email as your Supabase account. Otherwise add your own SMTP sender under **Authentication → Emails**.
 
 The tables are created the first time the server starts. To do it yourself, run `npm run db:migrate`.
 
-After you have created your own login, you can turn off new sign-ups in Supabase. `ALLOWED_EMAILS` already keeps everyone else out.
+You can turn off new sign-ups in Supabase. `ALLOWED_EMAILS` already keeps everyone else out.
 
 ## 2. Run it on your computer
 
@@ -81,19 +82,21 @@ You can do this without running anything on your own computer.
 
 1. In [Render](https://render.com), choose **New → Blueprint** and pick the repository and branch.
 2. Set **Blueprint Path** to `social-command-center/render.yaml`.
-3. Fill in the values it asks for. Leave the Google and Instagram ones empty until steps 4 and 5.
+3. Fill in the four values it asks for: `ALLOWED_EMAILS`, `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Everything else is added later, under **Environment**.
 4. When it is running, copy its address, such as `https://social-command-center.onrender.com`. Wherever this guide says `YOUR-APP-ADDRESS`, use yours.
-5. Add that address in Supabase (step 1.4).
+5. Add that address in Supabase (step 1.5).
 6. Render created `TOKEN_ENCRYPTION_KEY` for you. Copy it from the service's **Environment** page into your password manager.
-7. Open the address, create your login with an email from `ALLOWED_EMAILS`, and start planning.
+7. Open the address, sign in with the login from step 1.4, and start planning. If a value is wrong, the page says which one. Correct it under **Environment** and save.
 
 With your own domain, add `APP_URL` with that address under **Environment**.
 
 **Keeping a free server awake.** A free Render service sleeps after 15 minutes without visitors and needs about a minute to wake up. Your calendar is safe in the database meanwhile, and the numbers are brought up to date when you open the app. For planning you can leave it like that.
 
-Keep it awake if you want the app to open at once, follower counts recorded every day, or automatic posting, because a sleeping server publishes nothing. It also helps against Supabase pausing a free project after a quiet week. In Supabase, enable the `pg_cron` and `pg_net` extensions under **Database → Extensions**, then run this in the SQL editor:
+Keep it awake if you want the app to open at once, follower counts recorded every day, or automatic posting, because a sleeping server publishes nothing. It also helps against Supabase pausing a free project after a quiet week. In Supabase, run this in the **SQL Editor**, with your address in it:
 
 ```sql
+create extension if not exists pg_cron;
+create extension if not exists pg_net with schema extensions;
 select cron.schedule(
   'keep-social-command-center-awake',
   '*/5 * * * *',
@@ -250,7 +253,7 @@ Google allows 100 uploads a day through the API by default. Custom thumbnails an
 | --- | --- |
 | "The server needs a few settings" | Add the variables it lists and restart |
 | "This request did not come from the app" | `APP_URL` is not the address you opened |
-| The email link opens the wrong page | Check the redirect URLs in step 1.4 |
+| The email link opens the wrong page | Check the redirect URLs in step 1.5 |
 | Uploads fail at once | Check the storage policy in step 7 |
 | Google: `redirect_uri_mismatch` | Compare the client's redirect URI with **Settings → System status**, letter by letter |
 | YouTube asks to reconnect every week | The Google app is still in *Testing*: step 4.5, then reconnect both channels |
