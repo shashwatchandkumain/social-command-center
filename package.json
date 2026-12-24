@@ -1,0 +1,35 @@
+{
+  "name": "social-command-center",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c blue,green \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:api": "npm run dev -w @scc/server",
+    "dev:worker": "npm run dev:worker -w @scc/server",
+    "dev:web": "npm run dev -w @scc/web",
+    "build": "npm run build -w @scc/web && npm run build -w @scc/server",
+    "build:server": "npm run build -w @scc/server",
+    "build:web": "npm run build -w @scc/web",
+    "start": "npm run start -w @scc/server",
+    "start:worker": "npm run start:worker -w @scc/server",
+    "sandbox": "npm run sandbox -w @scc/server",
+    "db:migrate": "npm run migrate -w @scc/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "keygen": "node -e \"console.log(require('node:crypto').randomBytes(32).toString('base64'))\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "concurrently": "^10.1.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
