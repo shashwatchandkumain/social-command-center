@@ -95,6 +95,11 @@ export default function MediaPage() {
           File storage is not set up on the server yet, so uploads are off.
         </Notice>
       )}
+      {system?.storage.problem && (
+        <Notice tone="bad" className="mb-3">
+          {system.storage.problem}
+        </Notice>
+      )}
       <input
         ref={input}
         type="file"
@@ -243,7 +248,7 @@ function Grid({ items, onOpen, onDelete }: ListProps) {
                 </span>
               </span>
             )}
-            {m.durationSeconds !== null && <span className="absolute right-1.5 bottom-1.5 rounded-[4px] bg-black/75 px-1 font-mono text-[10px] leading-4 text-white">{duration(m.durationSeconds)}</span>}
+            {m.durationSeconds !== null && <span className="absolute right-1.5 bottom-1.5 rounded-[4px] bg-black/75 px-1 text-[10px] leading-4 text-white tnum">{duration(m.durationSeconds)}</span>}
           </div>
           <div className="flex items-start gap-1 p-2.5">
             <div className="min-w-0 flex-1">

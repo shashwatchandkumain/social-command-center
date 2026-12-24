@@ -12,8 +12,9 @@ function Toasts() {
   return (
     <Toaster
       theme={theme}
-      position="bottom-right"
-      mobileOffset={{ bottom: 88 }}
+      position="top-center"
+      offset={{ top: 66 }}
+      mobileOffset={{ top: 66 }}
       toastOptions={{ style: { background: 'var(--raised)', border: '1px solid var(--line-strong)', color: 'var(--text)', fontFamily: 'inherit' } }}
     />
   );

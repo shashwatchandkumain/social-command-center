@@ -13,7 +13,7 @@ export const useDisconnect = () =>
   });
 export const useCheck = () =>
   useAction((a: AccountDto) => api.post<{ status: AccountStatus }>(`/accounts/${a.id}/check`), {
-    onSuccess: ({ status }, a) => (status === 'connected' ? toast.success(`${a.label} is working.`) : toast.error(`${a.label}: ${ACCOUNT_STATUS_LABEL[status].toLowerCase()}.`)),
+    onSuccess: ({ status }, a) => (status === 'connected' ? toast.success(`${a.label} is working.`) : toast.error(`${a.label}: ${ACCOUNT_STATUS_LABEL[status]}`, { id: `account-${a.id}` })),
   });
 export const useSync = () =>
   useAction((a: AccountDto) => api.post(`/accounts/${a.id}/sync`), {

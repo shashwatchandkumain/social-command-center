@@ -126,7 +126,7 @@ function NextPost({ target: t }: { target: TargetDto }) {
         </p>
       </div>
       <div className="text-right max-sm:flex max-sm:w-full max-sm:items-baseline max-sm:justify-between">
-        <p className="font-mono text-xl tracking-tight tnum">{left > 0 ? countdown(left) : 'Going out'}</p>
+        <p className="text-xl tracking-tight tnum">{left > 0 ? countdown(left) : 'Going out'}</p>
         <p className="mt-0.5 text-xs text-muted tnum">
           {dates.day(t.scheduledAt!)}, {dates.time(t.scheduledAt!)}
         </p>

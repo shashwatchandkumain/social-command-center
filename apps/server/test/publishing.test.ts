@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { AccountDto, LogDto, MediaDto, NotificationDto } from '@scc/shared';
 import { claimJob } from '../src/jobs/queue.ts';
 import { runJob } from '../src/jobs/runner.ts';
+import { storageProblem } from '../src/storage/problem.ts';
 import { at, connect, createHarness, HOUR, igTarget, jpeg, makePost, MIN, target, uploadFile, uploadVideo, ytTarget, type Harness } from './harness.ts';
 
 let h: Harness;
@@ -295,6 +296,20 @@ describe('the scheduler', () => {
     await h.runFor(5 * MIN);
     expect((await target(h.alice, post.targets[0]!.id)).status).toBe('published');
     expect((await notes()).some((n) => n.type === 'job_delayed' && n.targetId === post.targets[0]!.id)).toBe(true);
+  });
+
+  it('waits out a storage outage and says what is wrong meanwhile', async () => {
+    const original = h.storage.getRange;
+    h.storage.getRange = () => Promise.reject(storageProblem({ name: 'NoSuchBucket', $metadata: { httpStatusCode: 404 } }, 'media'));
+    const post = await makePost(h.alice, { mediaAssetId: video.id, action: 'publish_now', targets: [ytTarget(yt1.id, { title: 'Bucket gone' })] });
+    const id = post.targets[0]!.id;
+    await h.drain();
+    expect(await target(h.alice, id)).toMatchObject({ errorCode: 'storage_problem', errorMessage: expect.stringContaining('“media” does not exist') });
+    expect((await target(h.alice, id)).status).not.toBe('failed');
+    h.storage.getRange = original;
+    await h.runFor(HOUR);
+    expect((await target(h.alice, id)).status).toBe('published');
+    expect(videosFor('Bucket gone')).toHaveLength(1);
   });
 
   it('asks before publishing something far too late, and never drops it', async () => {

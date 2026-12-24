@@ -6,7 +6,7 @@ import list from '@fullcalendar/react/list';
 import '@fullcalendar/react/skeleton.css';
 import timeGrid from '@fullcalendar/react/timegrid';
 import { CalendarDays, ChevronLeft, ChevronRight, CircleCheck, Clock } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { PlatformIcon } from '@/components/platform.tsx';
@@ -55,7 +55,7 @@ export function CalendarView({ accounts, visible, groups, filters }: { accounts:
   const openPost = useOpenPost();
   const openDialog = usePostDialog((s) => s.open);
   const controller = useCalendarController();
-  const [range, setRange] = useState<{ from: string; to: string } | null>(null);
+  const [range, setRange] = useState<{ from: string; to: string; view: View; date: string } | null>(null);
   const [initial] = useState(() => {
     const v = params.get('view');
     return { view: (v && v in VIEWS ? v : narrow ? 'agenda' : 'month') as View, date: params.get('date') ?? dates.today() };
@@ -89,16 +89,19 @@ export function CalendarView({ accounts, visible, groups, filters }: { accounts:
   }, [items, dates]);
 
   // The address follows the calendar, so a reload or a shared bookmark opens the same place.
-  const remember = (v: View, date: string) =>
+  useEffect(() => {
+    if (!range) return;
     setParams(
       (p) => {
         const next = new URLSearchParams(p);
-        next.set('view', v);
-        next.set('date', date);
+        next.set('view', range.view);
+        next.set('date', range.date);
         return next;
       },
       { replace: true, preventScrollReset: true },
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setParams changes identity with every address
+  }, [range?.view, range?.date]);
 
   async function move(t: TargetDto, to: Date, revert: () => void) {
     if (to.getTime() < Date.now()) {
@@ -132,6 +135,9 @@ export function CalendarView({ accounts, visible, groups, filters }: { accounts:
     const account = visible.length === 1 ? `&accounts=${visible[0]}` : '';
     void navigate(`/compose?date=${day}${allDay ? '' : `&time=${time}`}${account}`);
   }
+
+  // Every week is tall enough for two posts and a "more" link.
+  const weeks = range ? Math.round((Date.parse(range.to) - Date.parse(range.from)) / (7 * 86_400_000)) : 5;
 
   // Opening the week or day view scrolls to working hours instead of midnight.
   const scrollTime = useRef(`${String(Math.max(0, Number(settings.defaultTime.slice(0, 2)) - 9)).padStart(2, '0')}:00:00`).current;
@@ -170,7 +176,10 @@ export function CalendarView({ accounts, visible, groups, filters }: { accounts:
       </div>
       {error && !data && <p role="alert" className="mb-3 text-[13px] text-bad">{messageOf(error)}</p>}
 
-      <div className={cn('min-h-0 overflow-hidden rounded-xl border bg-surface', view === 'agenda' ? 'min-h-[420px]' : 'h-[max(620px,calc(100dvh-230px))]', narrow && view === 'month' && 'h-[560px]')}>
+      <div
+        className={cn('min-h-0 overflow-hidden rounded-xl border bg-surface', view === 'agenda' ? 'min-h-[420px]' : view === 'month' ? (narrow ? 'h-[560px]' : 'h-[max(var(--weeks),calc(100dvh-230px))]') : 'h-[max(620px,calc(100dvh-230px))]')}
+        style={{ '--weeks': `${weeks * 140 + 32}px` } as CSSProperties}
+      >
         <FullCalendar
           controller={controller}
           plugins={plugins}
@@ -195,17 +204,20 @@ export function CalendarView({ accounts, visible, groups, filters }: { accounts:
             controller.gotoDate(date);
             controller.changeView(VIEWS.day);
           }}
-          defaultTimedEventDuration="00:50"
-          eventMinHeight={44}
-          slotMinHeight={27}
+          defaultTimedEventDuration="00:52"
+          eventMinHeight={52}
+          slotMinHeight={30}
           slotEventOverlap={false}
           scrollTime={scrollTime}
           eventTimeFormat={{ hour: 'numeric', minute: '2-digit', meridiem: 'short' }}
           datesSet={(info) => {
-            setRange({ from: info.start.toISOString(), to: info.end.toISOString() });
-            const v = (Object.keys(VIEWS) as View[]).find((k) => VIEWS[k] === info.view.type)!;
             const current = controller.getDate() ?? info.view.currentStart;
-            remember(v, dates.key(current.toISOString()));
+            setRange({
+              from: info.start.toISOString(),
+              to: info.end.toISOString(),
+              view: (Object.keys(VIEWS) as View[]).find((k) => VIEWS[k] === info.view.type)!,
+              date: dates.key(current.toISOString()),
+            });
           }}
           dateClick={(info) => pick(info.date, info.allDay)}
           eventClick={(info) => openPost(info.event.id)}
@@ -323,22 +335,22 @@ function Entry({ target: t, tall, narrow }: { target: TargetDto; tall: boolean; 
     <span
       title={`${t.title}\n${t.accountLabel}, ${dates.time(at)}, ${status.label}`}
       className={cn(
-        'flex h-full min-w-0 items-start gap-1.5 overflow-clip rounded-md border-l-[3px] p-1 pr-1.5 text-left transition-[filter] group-hover/event:brightness-110',
+        '@container flex h-full min-w-0 items-start overflow-clip rounded-md border-l-[3px] p-1 text-left transition-[filter] group-hover/event:brightness-110',
         TINT[t.platform],
         ['draft', 'cancelled'].includes(t.status) && 'opacity-70',
       )}
     >
-      <span className="size-[30px] shrink-0 overflow-hidden rounded-[4px] bg-hover max-lg:hidden">
+      <span className="mr-1.5 size-[30px] shrink-0 overflow-hidden rounded-[4px] bg-hover max-lg:hidden @max-[104px]:hidden">
         <Picture url={t.thumbnailUrl} kind={t.mediaKind} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1 text-2xs leading-[15px] text-muted tnum">
           <PlatformIcon platform={t.platform} slot={t.accountSlot} className="size-3" />
-          <span className="truncate">{dates.time(at)}</span>
-          <span className={cn('ml-auto [&_svg]:size-3', status.tone)} aria-label={status.label}>{status.icon}</span>
+          <span className="truncate @max-[72px]:hidden">{dates.time(at)}</span>
+          <span className={cn('ml-auto [&_svg]:size-3 @max-[36px]:hidden', status.tone)} aria-label={status.label}>{status.icon}</span>
         </span>
-        <span className={cn('block truncate text-xs leading-[15px]', t.status === 'cancelled' && 'line-through')}>{t.title}</span>
-        {tall && <span className="block truncate text-2xs leading-[14px] text-faint">{t.accountLabel}</span>}
+        <span className={cn('block truncate text-xs leading-[15px] @max-[36px]:hidden', t.status === 'cancelled' && 'line-through')}>{t.title}</span>
+        {tall && <span className="block truncate text-2xs leading-[14px] text-faint @max-[72px]:hidden">{t.accountLabel}</span>}
       </span>
     </span>
   );

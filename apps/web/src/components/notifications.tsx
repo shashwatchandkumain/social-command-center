@@ -95,7 +95,11 @@ function useLiveToasts(items: NotificationDto[] | undefined) {
       for (const n of items) {
         if (seen.current.has(n.id) || n.readAt || !['post_published', 'post_failed', 'manual_reminder', 'account_reauth'].includes(n.type)) continue;
         const show = n.type === 'post_published' ? toast.success : n.type === 'post_failed' ? toast.error : toast;
-        show(n.title, { description: n.body, ...(n.targetId && n.postId ? { action: { label: 'View', onClick: () => openPost(n.targetId) } } : {}) });
+        show(n.title, {
+          id: n.type === 'account_reauth' ? `account-${n.accountId}` : n.id,
+          description: n.body,
+          ...(n.targetId && n.postId ? { action: { label: 'View', onClick: () => openPost(n.targetId) } } : {}),
+        });
       }
     seen.current = new Set(items.map((n) => n.id));
   }, [items, openPost]);

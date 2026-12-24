@@ -329,11 +329,6 @@ function Topbar() {
       </form>
       <div className="flex-1" />
       <NotificationBell />
-      <Button asChild variant="primary" size="sm" className="max-sm:hidden">
-        <Link to="/compose">
-          <Plus /> Create
-        </Link>
-      </Button>
     </div>
   );
 }

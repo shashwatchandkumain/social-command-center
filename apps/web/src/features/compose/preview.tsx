@@ -16,7 +16,7 @@ export function Preview({ account, draft, media, picture, when }: { account: Acc
       <div>
         <div className="relative aspect-video overflow-hidden rounded-xl border bg-black">
           <Media media={media} picture={cover ?? picture} contain />
-          {media?.durationSeconds != null && <span className="absolute right-2 bottom-2 rounded bg-black/80 px-1 py-px font-mono text-2xs text-white">{duration(media.durationSeconds)}</span>}
+          {media?.durationSeconds != null && <span className="absolute right-2 bottom-2 rounded bg-black/80 px-1 py-px text-2xs text-white tnum">{duration(media.durationSeconds)}</span>}
         </div>
         <div className="mt-3 flex gap-3">
           <AccountAvatar account={account} size={34} />

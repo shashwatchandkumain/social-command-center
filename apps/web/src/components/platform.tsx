@@ -30,11 +30,19 @@ export const platformBg: Record<Platform, string> = { youtube: 'bg-youtube', ins
 /** Profile picture with the platform glyph on its corner. Falls back to initials when there is none. */
 export function AccountAvatar({ account, size = 32, className }: { account: Pick<AccountDto, 'platform' | 'slot' | 'label' | 'avatarUrl'>; size?: number; className?: string }) {
   const [broken, setBroken] = useState<string | null>(null);
+  const picture = account.avatarUrl && broken !== account.avatarUrl ? account.avatarUrl : null;
+  // At this size initials would hide behind the platform glyph, so the glyph stands alone.
+  if (!picture && size < 28)
+    return (
+      <span className={cn('grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
+        <PlatformIcon platform={account.platform} slot={account.slot} className="size-[18px]" />
+      </span>
+    );
   const initials = account.label.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   return (
     <span className={cn('relative inline-block shrink-0', className)} style={{ width: size, height: size }}>
-      {account.avatarUrl && broken !== account.avatarUrl ? (
-        <img src={account.avatarUrl} alt="" referrerPolicy="no-referrer" onError={() => setBroken(account.avatarUrl)} className="size-full rounded-full border border-line-strong object-cover" />
+      {picture ? (
+        <img src={picture} alt="" referrerPolicy="no-referrer" onError={() => setBroken(picture)} className="size-full rounded-full border border-line-strong object-cover" />
       ) : (
         <span className="grid size-full place-items-center rounded-full border border-line-strong bg-raised font-medium text-muted" style={{ fontSize: size * 0.34 }}>
           {initials}

@@ -44,7 +44,7 @@ export function MediaPicker(props: { open: boolean; onOpenChange: (o: boolean) =
                 >
                   <span className="relative block aspect-video bg-hover">
                     <Picture url={m.posterUrl} kind={m.kind === 'video' ? 'video' : 'image'} className="object-contain" />
-                    {m.durationSeconds !== null && <span className="absolute right-1 bottom-1 rounded-[4px] bg-black/75 px-1 font-mono text-[10px] leading-4 text-white">{duration(m.durationSeconds)}</span>}
+                    {m.durationSeconds !== null && <span className="absolute right-1 bottom-1 rounded-[4px] bg-black/75 px-1 text-[10px] leading-4 text-white tnum">{duration(m.durationSeconds)}</span>}
                   </span>
                   <span className="block px-2 py-1.5">
                     <span className="block truncate text-xs">{m.fileName}</span>

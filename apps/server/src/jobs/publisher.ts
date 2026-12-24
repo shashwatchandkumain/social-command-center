@@ -8,7 +8,7 @@ import { notify, writeLog } from '../services/activity.ts';
 import { flagAccount } from '../services/accounts.ts';
 import { findMedia } from '../services/media.ts';
 import { absorbImported } from '../services/posts.ts';
-import { targetColumns, type TargetRow } from '../services/targets.ts';
+import { displayTitle, targetColumns, type TargetRow } from '../services/targets.ts';
 import { tokenSource } from '../services/tokens.ts';
 import { getSettings } from '../services/users.ts';
 import { backoff, finishJob, type Job } from './queue.ts';
@@ -32,7 +32,7 @@ export async function runPublishJob(app: App, job: Job, signal: AbortSignal): Pr
   const [account] = await sql`select id, user_id, platform, label, status, platform_account_id from scc.social_accounts where id = ${target.accountId}`;
   const [post] = await sql`select title, media_asset_id from scc.posts where id = ${target.postId}`;
   const settings = await getSettings(sql, target.userId);
-  const title = target.title || post?.title || 'Untitled post';
+  const title = displayTitle(target, post?.title);
   const name = PLATFORM_NAME[target.platform];
   const attempt = job.attempts + 1;
   const about = { userId: target.userId, targetId: target.id, accountId: target.accountId };
@@ -188,7 +188,7 @@ export async function runPublishJob(app: App, job: Job, signal: AbortSignal): Pr
       raw instanceof PublishError
         ? raw
         : raw instanceof AppError
-          ? new PublishError(raw.code, raw.message)
+          ? new PublishError(raw.code, raw.message, { retryable: raw.status >= 500 })
           : new PublishError('internal', 'Something went wrong on our side. Trying again shortly.', { retryable: true, cause: raw });
     if (err.code === 'internal') app.log.error({ err: raw, targetId: target.id }, 'Unexpected publishing error');
     await log('error', err.code, err.message, err.response, err.httpStatus);

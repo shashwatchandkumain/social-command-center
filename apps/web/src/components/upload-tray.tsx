@@ -1,5 +1,5 @@
 import { Check, ChevronDown, RotateCcw, TriangleAlert, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { cn } from '@/lib/cn.ts';
 import { bytes, duration, plural } from '@/lib/format.ts';
@@ -47,7 +47,15 @@ export function UploadTray() {
     if (uploads.length && uploads.every((u) => u.status === 'done')) timer.current = setTimeout(() => uploads.forEach((u) => removeUpload(u.id)), 8000);
   }, [uploads]);
 
-  if (!uploads.length || pathname.startsWith('/compose') || pathname.startsWith('/bulk')) return null;
+  // The studio has already shown these as finished.
+  const inStudio = pathname.startsWith('/compose') || pathname.startsWith('/bulk');
+  const wasInStudio = useRef(inStudio);
+  useLayoutEffect(() => {
+    if (wasInStudio.current && !inStudio) for (const u of useUploads.getState().uploads) if (u.status === 'done') removeUpload(u.id);
+    wasInStudio.current = inStudio;
+  }, [inStudio]);
+
+  if (!uploads.length || inStudio) return null;
   return (
     <section aria-label="Uploads" className="fixed right-4 bottom-24 z-40 w-[min(360px,calc(100vw-32px))] rounded-xl border border-line-strong bg-raised shadow-pop animate-in lg:bottom-4">
       <button className="flex h-10 w-full items-center justify-between px-3.5 text-[13px] font-medium" onClick={() => setOpen(!open)} aria-expanded={open}>

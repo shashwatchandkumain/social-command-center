@@ -6,6 +6,8 @@ export interface UploadedPart {
 
 /** Object storage. Files go straight from the browser to the bucket and never through the API. */
 export interface Storage {
+  /** Resolves when the bucket exists and the key may use it. */
+  check(): Promise<void>;
   createMultipart(key: string, mimeType: string): Promise<string>;
   presignPart(key: string, uploadId: string, partNumber: number): Promise<string>;
   /** Asking the bucket which parts arrived is what makes uploads resumable. */

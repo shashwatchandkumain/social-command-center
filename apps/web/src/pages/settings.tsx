@@ -236,8 +236,8 @@ function System() {
           <Row ok title="Database">
             Connected.
           </Row>
-          <Row ok={s.storage.configured} title="File storage" missing={s.storage.missing}>
-            {s.storage.configured && `Connected. Files up to ${bytes(s.storage.maxUploadBytes)}.${s.storage.publicForInstagram ? '' : ' Instagram fetches files through signed links.'}`}
+          <Row ok={s.storage.configured && !s.storage.problem} title="File storage" missing={s.storage.missing}>
+            {s.storage.problem ?? (s.storage.configured && `Connected. Files up to ${bytes(s.storage.maxUploadBytes)}.${s.storage.publicForInstagram ? '' : ' Instagram cannot reach this address, so Instagram posts will fail.'}`)}
           </Row>
           <PlatformRow platform="youtube" status={s.youtube} />
           <PlatformRow platform="instagram" status={s.instagram} />

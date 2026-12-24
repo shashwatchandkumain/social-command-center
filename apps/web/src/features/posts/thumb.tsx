@@ -24,7 +24,7 @@ export function PostThumb({ target, className, showPlatform = true }: { target: 
         </span>
       )}
       {target.mediaDurationSeconds !== null && (
-        <span className="absolute right-1 bottom-1 rounded-[4px] bg-black/75 px-1 font-mono text-[10px] leading-4 text-white tnum">{duration(target.mediaDurationSeconds)}</span>
+        <span className="absolute right-1 bottom-1 rounded-[4px] bg-black/75 px-1 text-[10px] leading-4 text-white tnum">{duration(target.mediaDurationSeconds)}</span>
       )}
     </span>
   );

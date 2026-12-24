@@ -89,6 +89,8 @@ export interface FakeState {
   lockPrivate: boolean;
   igQuotaUsed: number;
   fetchMedia: boolean;
+  /** A title or caption containing this is refused by the platform, to see how failures look. */
+  failWord: string | null;
 }
 
 export function createFakeState(over: Partial<FakeState> = {}): FakeState {
@@ -119,6 +121,7 @@ export function createFakeState(over: Partial<FakeState> = {}): FakeState {
     lockPrivate: false,
     igQuotaUsed: 0,
     fetchMedia: false,
+    failWord: null,
     ...over,
   };
 }
@@ -303,7 +306,7 @@ export function createFakePlatforms(s: FakeState): Express {
         description: session.resource.snippet.description ?? '',
         privacyStatus: s.lockPrivate ? 'private' : st.privacyStatus,
         publishAt: st.publishAt ?? null,
-        uploadStatus: 'uploaded',
+        ...(s.failWord && session.resource.snippet.title.includes(s.failWord) ? { uploadStatus: 'failed', failureReason: 'codec' } : { uploadStatus: 'uploaded' }),
         bytes: session.total,
         uploadedAt: s.now(),
         processedAt: s.now() + s.processingMs,
@@ -365,6 +368,7 @@ export function createFakePlatforms(s: FakeState): Express {
       const ok = await fetch(url, { headers: { range: 'bytes=0-0' } }).then((r) => r.ok, () => false);
       if (!ok) s.containerError = '2207052';
     }
+    if (s.failWord && f.caption?.includes(s.failWord)) s.containerError = '2207026';
     if (s.containerError) {
       c.status = 'ERROR';
       c.statusText = `Error: Media upload has failed with error code ${s.containerError}`;

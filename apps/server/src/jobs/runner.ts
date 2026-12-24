@@ -3,6 +3,7 @@ import { hostname } from 'node:os';
 import type { App } from '../context.ts';
 import { notify } from '../services/activity.ts';
 import { purgeAbandonedUploads } from '../services/media.ts';
+import { displayTitle } from '../services/targets.ts';
 import { runPublishJob } from './publisher.ts';
 import { claimJob, extendLease, LEASE_SECONDS, scheduleSync, type Job } from './queue.ts';
 import { runSyncJob } from './sync.ts';
@@ -100,7 +101,7 @@ export async function everyMinute(app: App, workerId: string): Promise<void> {
 export async function remindUpcoming(app: App): Promise<void> {
   const now = app.now();
   const rows = await app.sql`
-    select t.id, t.user_id, t.account_id, t.scheduled_at, a.label, coalesce(nullif(t.title, ''), nullif(p.title, ''), 'Untitled post') as title
+    select t.id, t.user_id, t.account_id, t.scheduled_at, a.label, t.platform, t.title, t.caption, p.title as post_title
     from scc.post_targets t
     join scc.posts p on p.id = t.post_id
     join scc.social_accounts a on a.id = t.account_id
@@ -114,7 +115,7 @@ export async function remindUpcoming(app: App): Promise<void> {
     await notify(app.sql, {
       userId: r.userId,
       type: 'post_approaching',
-      title: `“${r.title}” goes out in ${minutes} minute${minutes === 1 ? '' : 's'}`,
+      title: `“${displayTitle({ platform: r.platform, title: r.title, caption: r.caption }, r.postTitle)}” goes out in ${minutes} minute${minutes === 1 ? '' : 's'}`,
       body: `On ${r.label}.`,
       targetId: r.id,
       accountId: r.accountId,

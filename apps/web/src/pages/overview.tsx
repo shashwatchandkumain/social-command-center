@@ -215,7 +215,7 @@ function Week({ accounts, posts, next }: { accounts: AccountDto[]; posts: Target
         }
       />
       {/* Lanes on wide screens */}
-      <div className="hidden grid-cols-[168px_repeat(7,minmax(0,1fr))] border-t text-[13px] md:grid" role="table" aria-label="Posts for the next 7 days by account">
+      <div className="hidden grid-cols-[196px_repeat(7,minmax(0,1fr))] border-t text-[13px] md:grid" role="table" aria-label="Posts for the next 7 days by account">
         <div role="row" className="contents">
           <span role="columnheader" className="sr-only">Account</span>
           <span aria-hidden className="border-b" />
@@ -293,7 +293,7 @@ function NextUp({ target }: { target: TargetDto }) {
   return (
     <button className="flex min-w-0 items-center gap-2 text-xs text-muted hover:text-text max-sm:hidden" onClick={() => open(target.id)}>
       Next <span className="max-w-44 truncate font-medium text-text">{target.title}</span>
-      <span className="font-mono tnum">{countdown(Date.parse(target.scheduledAt!) - now)}</span>
+      <span className="tnum">{countdown(Date.parse(target.scheduledAt!) - now)}</span>
     </button>
   );
 }

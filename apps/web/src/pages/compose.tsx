@@ -413,7 +413,7 @@ function Step(props: { n: number; title: string; id: string; aside?: ReactNode; 
   return (
     <section id={props.id} aria-labelledby={`${props.id}-title`} className="scroll-mt-20">
       <div className="mb-3 flex min-h-7 items-center gap-2.5">
-        <span className="grid size-5 place-items-center rounded-full border border-line-strong font-mono text-2xs text-muted">{props.n}</span>
+        <span className="grid size-5 place-items-center rounded-full border border-line-strong text-2xs text-muted">{props.n}</span>
         <h2 id={`${props.id}-title`} className="mr-auto text-sm font-semibold tracking-tight">{props.title}</h2>
         {props.aside}
       </div>

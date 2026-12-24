@@ -1,8 +1,7 @@
+import { prepareDatabase } from './boot.ts';
 import { loadConfig } from './config.ts';
 import { createApp } from './context.ts';
 import { startWorker } from './jobs/runner.ts';
-import { migrate } from './migrations.ts';
-import { MIGRATIONS_DIR } from './paths.ts';
 
 const loaded = loadConfig();
 if ('problems' in loaded) {
@@ -11,7 +10,7 @@ if ('problems' in loaded) {
 }
 const { config } = loaded;
 const app = createApp(config);
-if (config.AUTO_MIGRATE) await migrate(app.sql, MIGRATIONS_DIR);
+await prepareDatabase(app);
 const worker = startWorker(app);
 
 const shutdown = async () => {

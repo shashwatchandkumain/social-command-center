@@ -1,3 +1,4 @@
+import { AppError } from '../lib/errors.ts';
 import type { AnalyticsDto, Metrics, NotificationDto, OverviewDto, RecentCaptionDto, SystemStatusDto } from '@scc/shared';
 import { DateTime } from 'luxon';
 import type { App } from '../context.ts';
@@ -34,14 +35,14 @@ export async function getOverview(app: App, userId: string): Promise<OverviewDto
       app,
       sql`t.user_id = ${userId} and coalesce(t.published_at, t.scheduled_at) >= ${now.startOf('day').toJSDate()}
           and coalesce(t.published_at, t.scheduled_at) < ${now.startOf('day').plus({ days: 7 }).toJSDate()} and t.status not in ('cancelled', 'draft')`,
-      sql`order by coalesce(t.published_at, t.scheduled_at) limit 200`,
+      sql`order by coalesce(t.published_at, t.scheduled_at), a.platform desc, a.slot limit 200`,
     ),
     selectTargets(app, sql`t.user_id = ${userId} and t.status = 'published'`, sql`order by t.published_at desc limit 6`),
     selectTargets(app, sql`t.user_id = ${userId} and t.status = 'failed'`, sql`order by t.updated_at desc limit 5`),
     selectTargets(
       app,
       sql`t.user_id = ${userId} and t.status in ('scheduled', 'uploading', 'processing') and t.scheduled_at >= ${now.toJSDate()}`,
-      sql`order by t.scheduled_at limit 1`,
+      sql`order by t.scheduled_at, a.platform desc, a.slot limit 1`,
     ),
     sql`
       select (published_at at time zone ${timezone})::date::text as day, platform, count(*)::int as n
@@ -134,6 +135,20 @@ export async function getAnalytics(app: App, userId: string, q: { from: string; 
   };
 }
 
+/** The answer is kept for a minute, because every open tab asks. */
+const storageChecks = new WeakMap<App, { at: number; result: Promise<string | null> }>();
+function storageCheck(app: App): Promise<string | null> {
+  if (!app.storage) return Promise.resolve(null);
+  const last = storageChecks.get(app);
+  if (last && Date.now() - last.at < 60_000) return last.result;
+  const result = app.storage.check().then(
+    () => null,
+    (err: unknown) => (err instanceof AppError ? err.message : 'File storage answered with an error. See the server log.'),
+  );
+  storageChecks.set(app, { at: Date.now(), result });
+  return result;
+}
+
 export async function getSystemStatus(app: App): Promise<SystemStatusDto> {
   const { config } = app;
   const [beat] = await app.sql`select max(last_seen_at) as at, max(last_seen_at) > now() - interval '3 minutes' as online from scc.worker_heartbeats`;
@@ -144,6 +159,7 @@ export async function getSystemStatus(app: App): Promise<SystemStatusDto> {
     storage: {
       configured: app.storage !== null,
       missing: config.storageMissing,
+      problem: await storageCheck(app),
       maxUploadBytes: config.MAX_UPLOAD_MB * 1024 * 1024,
       publicForInstagram: app.storage?.isPublic ?? false,
     },

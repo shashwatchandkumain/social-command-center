@@ -54,7 +54,7 @@ export interface SystemStatusDto {
   sandbox: boolean;
   worker: { online: boolean; lastSeenAt: string | null };
   database: true;
-  storage: { configured: boolean; missing: string[]; maxUploadBytes: number; publicForInstagram: boolean };
+  storage: { configured: boolean; missing: string[]; problem: string | null; maxUploadBytes: number; publicForInstagram: boolean };
   youtube: { configured: boolean; missing: string[]; redirectUri: string };
   instagram: { configured: boolean; missing: string[]; redirectUri: string };
 }

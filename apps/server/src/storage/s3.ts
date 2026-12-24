@@ -5,6 +5,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   ListPartsCommand,
   PutObjectCommand,
   S3Client,
@@ -12,6 +13,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Config } from '../config.ts';
+import { storageProblem } from './problem.ts';
 import type { Storage, UploadedPart } from './types.ts';
 
 const PART_URL_TTL = 60 * 60;
@@ -30,11 +32,21 @@ export function createS3Storage(config: Config): Storage | null {
     requestChecksumCalculation: 'WHEN_REQUIRED',
     responseChecksumValidation: 'WHEN_REQUIRED',
   });
+  // Every command goes through here, so every failure is explained the same way.
+  const send = client.send.bind(client);
+  client.send = ((...args: Parameters<typeof send>) =>
+    (send(...args) as unknown as Promise<unknown>).catch((err: unknown) => {
+      throw storageProblem(err, Bucket);
+    })) as typeof client.send;
   const host = new URL(endpoint).hostname;
 
   return {
-    isPublic: !/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(host),
+    // The simulator runs on this machine, so it can reach local files. Instagram cannot.
+    isPublic: config.sandbox || !/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(host),
 
+    async check() {
+      await client.send(new ListObjectsV2Command({ Bucket, MaxKeys: 1 }));
+    },
     async createMultipart(Key, ContentType) {
       const out = await client.send(new CreateMultipartUploadCommand({ Bucket, Key, ContentType }));
       if (!out.UploadId) throw new Error('Storage did not return an upload id');

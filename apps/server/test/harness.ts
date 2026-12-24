@@ -25,6 +25,7 @@ export function memoryStorage(): Storage & { objects: Map<string, Buffer>; putPa
     objects,
     reads: 0,
     isPublic: true,
+    check: async () => undefined,
     async createMultipart() {
       const id = randomUUID();
       uploads.set(id, new Map());

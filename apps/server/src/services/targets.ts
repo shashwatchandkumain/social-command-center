@@ -63,6 +63,12 @@ const viewFrom = (sql: Db) => sql`
   left join scc.media_assets c on c.id = t.cover_asset_id
   left join scc.scheduled_jobs j on j.target_id = t.id and j.status in ('pending', 'running')`;
 
+/** What a post is called in lists and messages. Instagram has no titles, so its caption speaks for it. */
+export function displayTitle(t: { platform: string; title: string; caption: string }, postTitle?: string | null): string {
+  const firstLine = t.caption.trim().split('\n')[0]!.slice(0, 120);
+  return t.title || (t.platform === 'instagram' && firstLine) || postTitle || firstLine || 'Untitled post';
+}
+
 /** Shaped by viewColumns above. */
 type ViewRow = TargetRow & Record<string, any>;
 
@@ -84,7 +90,7 @@ export async function toTargetDto(app: App, r: ViewRow): Promise<TargetDto> {
     accountSlot: r.accountSlot,
     accountStatus: r.accountStatus,
     source: r.source,
-    title: r.title || r.postTitle || r.caption.split('\n')[0]!.slice(0, 120) || 'Untitled post',
+    title: displayTitle(r, r.postTitle),
     caption: r.caption,
     metadata: r.platform === 'youtube' ? youtubeMetadataSchema.parse(r.metadata) : instagramMetadataSchema.parse(r.metadata),
     status: r.status,
@@ -142,7 +148,7 @@ export async function listTargets(app: App, userId: string, q: TargetQuery): Pro
     updated_desc: sql`t.updated_at desc`,
   }[q.sort];
   const [items, [count]] = await Promise.all([
-    selectTargets(app, where, sql`order by ${order}, t.id limit ${q.limit} offset ${q.offset}`),
+    selectTargets(app, where, sql`order by ${order}, a.platform desc, a.slot, t.id limit ${q.limit} offset ${q.offset}`),
     sql`select count(*)::int as n from scc.post_targets t join scc.posts p on p.id = t.post_id where ${where}`,
   ]);
   return { items, total: count!.n };

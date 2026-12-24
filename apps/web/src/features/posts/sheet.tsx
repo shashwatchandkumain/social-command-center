@@ -90,7 +90,7 @@ function Details({ target: t }: { target: TargetDto }) {
               <p className="mt-1.5 text-[13px] text-muted">
                 {t.publishedAt ? `Published ${dates.full(t.publishedAt)}` : t.scheduledAt ? dates.full(t.scheduledAt) : 'No time set'} {(t.publishedAt ?? t.scheduledAt) && dates.zone}
               </p>
-              {waiting !== null && waiting > 0 && <p className="mt-0.5 font-mono text-xs text-faint">in {countdown(waiting)}</p>}
+              {waiting !== null && waiting > 0 && <p className="mt-0.5 text-xs text-faint tnum">in {countdown(waiting)}</p>}
             </div>
           </div>
 
