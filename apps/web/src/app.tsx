@@ -19,6 +19,7 @@ const Media = lazy(() => import('./pages/media.tsx'));
 const Analytics = lazy(() => import('./pages/analytics.tsx'));
 const Accounts = lazy(() => import('./pages/accounts.tsx'));
 const Channel = lazy(() => import('./pages/channel.tsx'));
+const Privacy = lazy(() => import('./pages/privacy.tsx'));
 const SettingsPage = lazy(() => import('./pages/settings.tsx'));
 
 /** Every page behind this needs a session. The server checks again on every request. */
@@ -78,6 +79,7 @@ const router = createBrowserRouter([
       { path: '/signup', element: <AuthPage key="up" mode="sign-up" /> },
       { path: '/forgot-password', element: <AuthPage key="forgot" mode="recover" /> },
       { path: '/reset-password', element: <AuthPage key="reset" mode="reset" /> },
+      { path: '/privacy', element: <Privacy /> },
       { path: '/auth/callback', element: <AuthCallback /> },
       { path: '/oauth/:platform/callback', element: <OAuthCallback /> },
       {

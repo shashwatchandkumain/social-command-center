@@ -147,7 +147,7 @@ This brings in up to 500 of your latest videos with their numbers, and the video
    https://www.googleapis.com/auth/yt-analytics.readonly
    ```
 
-5. Under **Audience**, press **Publish app** so the status is **In production**. This matters: while it says *Testing*, Google ends the connection every 7 days.
+5. Under **Branding**, enter `https://YOUR-APP-ADDRESS` as the home page and `https://YOUR-APP-ADDRESS/privacy` as the privacy policy. Google asks for both before it publishes an app. Then, under **Audience**, press **Publish app** so the status is **In production**. This matters: while it says *Testing*, Google ends the connection every 7 days.
 6. Under **Clients**, create a client of type **Web application** and add these **Authorized redirect URIs**, exactly:
 
    ```

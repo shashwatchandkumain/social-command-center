@@ -92,6 +92,9 @@ export function AuthPage({ mode }: { mode: Mode }) {
           <>Already have an account? <AuthLink to="/login">Sign in</AuthLink></>
         )}
       </p>
+      <p className="mt-3 text-xs text-faint">
+        <Link to="/privacy" className="hover:text-text">Privacy policy</Link>
+      </p>
     </AuthFrame>
   );
 }
