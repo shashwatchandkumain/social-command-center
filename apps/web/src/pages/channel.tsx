@@ -73,7 +73,7 @@ function Header({ account: a }: { account: AccountDto }) {
         {a.profileUrl && (
           <Button asChild>
             <a href={a.profileUrl} target="_blank" rel="noreferrer">
-              <ExternalLink /> Open on {PLATFORM_NAME[a.platform]}
+              <ExternalLink /> <span className="max-sm:sr-only">Open on {PLATFORM_NAME[a.platform]}</span>
             </a>
           </Button>
         )}

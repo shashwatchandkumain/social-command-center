@@ -19,7 +19,7 @@ export function SetupScreen({ details, retry }: { details: unknown; retry: () =>
       <Logo className="size-9" />
       <h1 className="mt-6 text-xl font-semibold tracking-tight">The server needs a few settings</h1>
       <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-        Add these environment variables to the server, then restart it. On your own computer they go in <code className="font-mono text-text">apps/server/.env</code>. The full walkthrough is in <code className="font-mono text-text">docs/SETUP.md</code>.
+        Add these environment variables to the server, then restart it. On your own computer they go in the <code className="font-mono text-text">.env</code> file. The full walkthrough is in <code className="font-mono text-text">docs/SETUP.md</code>.
       </p>
       <ul className="mt-6 divide-y rounded-xl border bg-surface">
         {problems.map((p) => (

@@ -1,0 +1,47 @@
+# Render Blueprint. When Render asks for the Blueprint path, enter:
+#   social-command-center/render.yaml
+services:
+  - type: web
+    name: social-command-center
+    runtime: node
+    rootDir: social-command-center
+    # "starter" is a paid plan that never sleeps. "free" also works, but sleeps when nobody visits:
+    # see "Keeping a free server awake" in docs/SETUP.md, or posts will go out late.
+    plan: starter
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node --enable-source-maps apps/server/dist/index.js
+    healthCheckPath: /health
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: "22" }
+      - { key: SERVE_WEB, value: "true" }
+      - { key: WORKER_MODE, value: embedded }
+      - { key: S3_REGION, value: auto }
+      - { key: APP_URL, sync: false }
+      - { key: ALLOWED_EMAILS, sync: false }
+      - { key: TOKEN_ENCRYPTION_KEY, sync: false }
+      - { key: DATABASE_URL, sync: false }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_PUBLISHABLE_KEY, sync: false }
+      - { key: S3_ENDPOINT, sync: false }
+      - { key: S3_BUCKET, sync: false }
+      - { key: S3_ACCESS_KEY_ID, sync: false }
+      - { key: S3_SECRET_ACCESS_KEY, sync: false }
+      - { key: GOOGLE_CLIENT_ID, sync: false }
+      - { key: GOOGLE_CLIENT_SECRET, sync: false }
+      - { key: INSTAGRAM_APP_ID, sync: false }
+      - { key: INSTAGRAM_APP_SECRET, sync: false }
+
+  # Optional: run the worker on its own. Set WORKER_MODE to "separate" above, uncomment this,
+  # and give it the same values. For one person the embedded worker is enough.
+  #
+  # - type: worker
+  #   name: social-command-center-worker
+  #   runtime: node
+  #   rootDir: social-command-center
+  #   plan: starter
+  #   region: singapore
+  #   buildCommand: npm ci --include=dev && npm run build:server
+  #   startCommand: node --enable-source-maps apps/server/dist/worker.js
+  #   envVars: (copy the list above)

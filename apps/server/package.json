@@ -8,8 +8,8 @@
     "dev:worker": "tsx watch --env-file-if-exists=../../.env src/worker.ts",
     "migrate": "tsx --env-file-if-exists=../../.env src/migrate.ts",
     "build": "node build.mjs",
-    "start": "node --enable-source-maps dist/index.js",
-    "start:worker": "node --enable-source-maps dist/worker.js",
+    "start": "node --enable-source-maps --env-file-if-exists=../../.env dist/index.js",
+    "start:worker": "node --enable-source-maps --env-file-if-exists=../../.env dist/worker.js",
     "sandbox": "tsx sandbox/server.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"

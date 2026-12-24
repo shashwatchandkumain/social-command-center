@@ -97,7 +97,8 @@ export function createSetupServer(problems: SetupProblem[], webDir?: string): Ex
   const server = express();
   server.disable('x-powered-by');
   server.use(helmet());
-  server.get(['/health', '/api/health'], (_req, res) => void res.status(503).json({ ok: false }));
+  // Still a 200: a host that sees a failing check would take the setup page offline.
+  server.get(['/health', '/api/health'], (_req, res) => void res.json({ ok: false, setup: problems.map((p) => p.name) }));
   server.use('/api', (_req, res) => {
     const body: ApiErrorBody = { error: { code: 'setup_required', message: 'The server is missing some settings.', details: problems } };
     res.status(503).json(body);

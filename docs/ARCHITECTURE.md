@@ -1,0 +1,71 @@
+# Architecture
+
+```
+Browser ──────────────► Website (Vercel, or served by the API)
+   │                        │  /api/* is passed on to
+   │                        ▼
+   │                    API (Express) ──► Supabase Auth
+   │                        │
+   │                        ▼
+   │                    Supabase Postgres  ◄── Worker ──► YouTube Data / Analytics API
+   │                    (posts, jobs, keys)      │   └──► Instagram API
+   │  files go straight to storage               │
+   └──────────────────► R2 / S3 bucket ◄─────────┘
+```
+
+The worker runs inside the API process by default. Set `WORKER_MODE=separate` to run it as its own service. Running several at once is safe.
+
+## Decisions that differ from the brief
+
+**The queue lives in Postgres, not Redis with BullMQ.** Scheduling a post writes the post and its job in one transaction, so there can never be a post without a job, or a job for a post that was not saved. With Redis those are two systems that can disagree after a crash, and a Redis restart without persistence loses the schedule. At four accounts the throughput advantage of Redis does not matter, and this is one service less to pay for and look after.
+
+**The browser never talks to Supabase.** Sign-in goes through the API, which keeps the session in `httpOnly` cookies. JavaScript on the page cannot read them, and nothing is stored in `localStorage`. This is why the website and API must share one address: Vercel passes `/api/*` on, or the API serves the website itself.
+
+**Database tables are in their own `scc` schema** with no rights for Supabase's `anon` and `authenticated` roles. Row level security is also on for every table, so a table exposed by mistake still shows each user only their own rows. The API filters every query by the signed-in user as well.
+
+**Files go from the browser to storage in 16 MB parts** with signed links. The API never carries the video, an interrupted upload continues where it stopped, and only the server decides file names, types and size limits.
+
+## How a post gets published
+
+Each account in a post is its own *target* with its own caption, time, status and job. One failing never holds up another.
+
+1. The worker looks every two seconds for jobs that are due and claims one with `FOR UPDATE SKIP LOCKED`. It holds a two-minute lease and renews it while it works.
+2. If the worker dies, the lease runs out and another worker continues from the last saved step.
+3. Each claim has its own token. A worker that lost its lease can no longer write results.
+4. A unique index allows only one live job per target.
+
+**Avoiding duplicates.** The upload session (YouTube) or container (Instagram) is saved before it is used. After a crash or a lost answer, the worker first asks the platform what became of that session or container, and only then continues. It never starts a second upload while the first may still have gone through.
+
+**YouTube.** The video is uploaded as private ahead of time (60 minutes by default, adjustable in Settings) with `publishAt` set, and YouTube releases it at the exact second. The worker then confirms it is live. Unlisted and private videos, and posts scheduled at the last moment, are held until their time and then uploaded.
+
+**Instagram.** The container is prepared about 15 minutes early, and published at the scheduled time. Meta downloads the file from storage through a signed link.
+
+**Failures.** Temporary problems are retried with growing pauses. Permanent ones, such as a refused file, fail straight away with the reason in plain words and a Retry button. Running out of a daily allowance waits for the allowance to return. A post that could not go out within 6 hours of its time (adjustable) is marked missed and is not posted late without you knowing.
+
+**Manual posts.** For an account that cannot publish through the API you can choose "Remind me". You get a notification with the file and caption ready to copy, and you confirm when it is posted.
+
+**Published** always means the platform confirmed it and returned an ID and link.
+
+## Security
+
+| Concern | How it is handled |
+| --- | --- |
+| Who can sign in | Supabase Auth, plus the `ALLOWED_EMAILS` list checked on every request |
+| Platform access keys | AES-256-GCM, bound to the account row they belong to. Never sent to the browser |
+| OAuth | One-time `state`, stored as a hash, valid for 15 minutes and tied to the user. PKCE for Google |
+| CSRF | `SameSite=Lax` cookies and an origin check on every change |
+| Account and post IDs | Looked up together with the signed-in user, never trusted alone |
+| Input | Validated with Zod on the server, with the same platform rules as the form |
+| Files | Type and size checked before the upload, size and first bytes checked again after it |
+| Rate limits | General limit on the API, stricter on sign-in |
+| Logs | Tokens, cookies and signed links are removed |
+
+## Limits you should know about
+
+- **YouTube allows 100 API uploads a day** per Google Cloud project by default.
+- **YouTube community posts, end screens and cards** are not offered by the API.
+- **Instagram needs a professional account** (Creator or Business). Personal accounts can only use "Remind me".
+- **Instagram music, stickers, polls and links in Stories** are not offered by the API.
+- **Instagram Reels** can be up to 15 minutes and 300 MB through the API. Images must be JPEG; the form says so before you schedule.
+- **Published posts are edited on the platform itself**, not here.
+- **Analytics** show what each platform returns. YouTube Analytics runs a day or two behind. Numbers a platform does not give are shown as "Not available", never as zero.
