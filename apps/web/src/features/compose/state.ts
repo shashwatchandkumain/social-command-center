@@ -1,7 +1,6 @@
 import {
   checkTarget,
   defaultInstagramType,
-  EDITABLE_STATUSES,
   utcToZonedParts,
   zonedToUtcIso,
   type AccountDto,
@@ -18,7 +17,7 @@ import {
   type UserSettings,
   type YoutubeMetadata,
 } from '@scc/shared';
-import { DateTime } from 'luxon';
+import { defaultWhen, isOpen, timeOn } from '@/features/plan/state.ts';
 
 /** What one account will publish. Both platforms' fields live side by side, so switching or copying loses nothing. */
 export interface AccountDraft {
@@ -65,37 +64,21 @@ export function emptyDraft(settings: UserSettings, account: AccountDto | undefin
   };
 }
 
-/** The next time the usual hour comes around, with enough room to upload first. */
-export function defaultWhen(settings: UserSettings): { date: string; time: string } {
-  const now = DateTime.now().setZone(settings.timezone);
-  const [h, m] = settings.defaultTime.split(':').map(Number);
-  let at = now.set({ hour: h!, minute: m!, second: 0, millisecond: 0 });
-  if (at < now.plus({ minutes: 20 })) at = at.plus({ days: 1 });
-  return { date: at.toFormat('yyyy-MM-dd'), time: settings.defaultTime };
-}
-
 export function newStudio(settings: UserSettings, accounts: AccountDto[], params: URLSearchParams, media: MediaDto | null): Studio {
-  const usual = defaultWhen(settings);
   const date = params.get('date');
-  let time = params.get('time') ?? settings.defaultTime;
-  if (date && !params.get('time')) {
-    // The usual time may already be over on the chosen day.
-    const at = zonedToUtcIso(date, time, settings.timezone);
-    if (at && Date.parse(at) < Date.now()) time = DateTime.now().setZone(settings.timezone).plus({ hours: 1 }).startOf('hour').plus({ hours: 1 }).toFormat('HH:mm');
-  }
   const wanted = params.get('accounts')?.split(',') ?? [];
   const selected = accounts.filter((a) => wanted.includes(a.id)).map((a) => a.id);
   return {
     media,
     selected,
     drafts: Object.fromEntries(accounts.map((a) => [a.id, emptyDraft(settings, a, media)])),
-    when: date ? { date, time } : usual,
+    when: date ? { date, time: params.get('time') ?? timeOn(date, settings) } : defaultWhen(settings),
     action: 'schedule',
   };
 }
 
 /** Accounts of this post that are live or on their way, which can no longer be edited. */
-export const lockedTargets = (post: PostDto) => post.targets.filter((t) => !EDITABLE_STATUSES.includes(t.status) || (t.status === 'failed' && t.platformPostId !== null));
+export const lockedTargets = (post: PostDto) => post.targets.filter((t) => !isOpen(t));
 
 export function studioFrom(post: PostDto, settings: UserSettings, accounts: AccountDto[]): Studio {
   const locked = new Set(lockedTargets(post).map((t) => t.id));

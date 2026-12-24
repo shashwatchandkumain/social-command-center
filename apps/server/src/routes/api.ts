@@ -52,11 +52,11 @@ export function apiRoutes(app: App): Router {
   r.get('/results', async (req, res) => void res.json(await insights.getResults(app, userId(req), parse(resultsQuerySchema, req.query).days)));
 
   // ── Accounts ──
-  r.get('/accounts', async (req, res) => void res.json(await accounts.listAccounts(sql, userId(req))));
+  r.get('/accounts', async (req, res) => void res.json(await accounts.listAccounts(sql, userId(req), app.now())));
   r.post('/accounts', async (req, res) => {
     const { platform, label } = parse(accountCreateSchema, req.body);
     await accounts.addAccountSlot(sql, userId(req), platform, label);
-    res.status(201).json(await accounts.listAccounts(sql, userId(req)));
+    res.status(201).json(await accounts.listAccounts(sql, userId(req), app.now()));
   });
   r.patch('/accounts/:id', async (req, res) => {
     await accounts.renameAccount(sql, userId(req), id(req), parse(accountPatchSchema, req.body).label);
@@ -138,7 +138,12 @@ export function apiRoutes(app: App): Router {
     res.json(await targets.getTarget(app, userId(req), id(req)));
   });
   r.post('/targets/:id/mark-posted', async (req, res) => {
-    await posts.markPosted(app, userId(req), id(req), parse(markPostedSchema, req.body).url);
+    await posts.markPosted(app, userId(req), id(req), parse(markPostedSchema, req.body ?? {}));
+    res.json(await targets.getTarget(app, userId(req), id(req)));
+  });
+
+  r.post('/targets/:id/reopen', async (req, res) => {
+    await posts.reopenPlan(app, userId(req), id(req));
     res.json(await targets.getTarget(app, userId(req), id(req)));
   });
 

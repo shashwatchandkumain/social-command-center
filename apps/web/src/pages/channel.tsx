@@ -1,6 +1,6 @@
 import type { AccountDto, TargetDto } from '@scc/shared';
 import { PLATFORM_NAME } from '@scc/shared';
-import { CalendarDays, CircleCheck, Clock, ExternalLink, List, Plug, Plus } from 'lucide-react';
+import { CalendarDays, CircleCheck, Clock, ExternalLink, List, Plug } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { AccountAvatar, ConnectionStatus } from '@/components/platform.tsx';
@@ -9,6 +9,7 @@ import { Segmented } from '@/components/ui/fields.tsx';
 import { Card, CardHeader, Empty, LoadError, Notice, Skeleton, SkeletonRows } from '@/components/ui/misc.tsx';
 import { CalendarView } from '@/features/calendar/calendar-view.tsx';
 import { useConnect } from '@/features/accounts/actions.tsx';
+import { PlanButton } from '@/features/plan/open.tsx';
 import { PostRow } from '@/features/posts/row.tsx';
 import { compact, plural, useDates } from '@/lib/format.ts';
 import { useAccounts, useTargets } from '@/lib/queries.ts';
@@ -37,17 +38,13 @@ export default function Channel() {
           value={calendar ? 'calendar' : 'list'}
           onChange={(v) => setParams(v === 'calendar' ? { show: 'calendar' } : {}, { replace: true })}
           options={[
-            { value: 'list', label: <><List /> Normal view</> },
+            { value: 'list', label: <><List /> List</> },
             { value: 'calendar', label: <><CalendarDays /> Calendar</> },
           ]}
         />
-        <Button asChild variant="primary">
-          <Link to={`/compose?accounts=${account.id}`}>
-            <Plus /> Create post
-          </Link>
-        </Button>
+        <PlanButton variant="primary" request={{ accounts: [account.id] }} />
       </div>
-      {calendar ? <CalendarView key={account.id} accounts={[account]} visible={[account.id]} groups={['scheduled', 'published', 'draft', 'failed']} /> : <Lists key={account.id} account={account} />}
+      {calendar ? <CalendarView key={account.id} visible={[account.id]} groups={['scheduled', 'published', 'draft', 'failed']} /> : <Lists key={account.id} account={account} />}
     </>
   );
 }
@@ -88,7 +85,7 @@ function Header({ account: a }: { account: AccountDto }) {
             </Button>
           }
         >
-          {a.statusReason ?? `Connect this account to publish automatically and import its history.`}
+          {a.statusReason ?? `Connect this account to see its earlier posts and their numbers.`}
         </Notice>
       )}
     </>
@@ -117,7 +114,7 @@ function Lists({ account }: { account: AccountDto }) {
         </Card>
       )}
       <Card className="overflow-hidden">
-        <CardHeader title={`Scheduled ${noun}`} aside={<span className="text-xs text-faint tnum">{planned.data?.total ?? ''}</span>} />
+        <CardHeader title={`Upcoming ${noun}`} aside={<span className="text-xs text-faint tnum">{planned.data?.total ?? ''}</span>} />
         {planned.error && !planned.data ? (
           <LoadError error={planned.error} retry={() => void planned.refetch()} />
         ) : !planned.data ? (
@@ -125,7 +122,7 @@ function Lists({ account }: { account: AccountDto }) {
         ) : planned.data.items.length ? (
           <div className="divide-y pb-1">{planned.data.items.map((t) => <PostRow key={t.id} target={t} showAccount={false} />)}</div>
         ) : (
-          <Empty icon={<Clock />} title="Nothing scheduled" className="py-10" action={<Button asChild size="sm"><Link to={`/compose?accounts=${account.id}`}>Schedule a post</Link></Button>}>
+          <Empty icon={<Clock />} title="Nothing planned" className="py-10" action={<PlanButton size="sm" request={{ accounts: [account.id] }} />}>
             Upcoming {noun} for {account.label} appear here.
           </Empty>
         )}

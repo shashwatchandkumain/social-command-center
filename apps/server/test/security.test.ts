@@ -36,6 +36,7 @@ describe('one person cannot reach another’s data', () => {
       ['POST', `/targets/${targetId}/retry`, {}],
       ['POST', `/targets/${targetId}/publish-now`, {}],
       ['POST', `/targets/${targetId}/mark-posted`, { url: 'https://youtu.be/aaaaaaaaaaa' }],
+      ['POST', `/targets/${targetId}/reopen`, {}],
       ['GET', `/media/${aliceVideo.id}`],
       ['GET', `/media/${aliceVideo.id}/download`],
       ['DELETE', `/media/${aliceVideo.id}?force=true`],

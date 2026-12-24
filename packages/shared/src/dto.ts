@@ -76,6 +76,12 @@ export interface MediaDto {
   activeCount: number;
 }
 
+export interface PlanDto {
+  title: string;
+  caption: string;
+  scheduledAt: string | null;
+}
+
 export interface TargetDto {
   id: string;
   postId: string;
@@ -105,8 +111,10 @@ export interface TargetDto {
   progress: number | null;
   /** The file is already on the platform, which will release it at the scheduled time. */
   handedOff: boolean;
-  /** A manual post whose time has come. */
+  /** A post made by hand whose time has come. */
   awaitingManualPost: boolean;
+  /** What was planned, once the real post has taken its place. */
+  plan: PlanDto | null;
   errorCode: string | null;
   errorMessage: string | null;
   retryable: boolean;
@@ -168,8 +176,8 @@ export interface OverviewDto {
     totalAccounts: number;
   };
   next: TargetDto | null;
-  upcomingWeek: TargetDto[];
-  recentlyPublished: TargetDto[];
+  /** Posts to make by hand whose time has come. */
+  due: TargetDto[];
   recentFailures: TargetDto[];
   publishedByWeek: Array<{ weekStart: string; youtube: number; instagram: number }>;
   publishedByMonth: Array<{ month: string; count: number }>;

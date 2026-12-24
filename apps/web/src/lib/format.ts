@@ -9,10 +9,19 @@ export function useDates() {
   return useMemo(() => {
     const f = (format: string) => (iso: string) => formatInZone(iso, timezone, format);
     const today = () => DateTime.now().setZone(timezone).toFormat('yyyy-MM-dd');
+    const day = (iso: string) => {
+      const d = DateTime.fromISO(iso, { zone: timezone }).startOf('day');
+      const diff = Math.round(d.diff(DateTime.now().setZone(timezone).startOf('day'), 'days').days);
+      if (diff === 0) return 'Today';
+      if (diff === 1) return 'Tomorrow';
+      if (diff === -1) return 'Yesterday';
+      return d.setLocale('en-IN').toFormat(d.year === DateTime.now().setZone(timezone).year ? 'ccc, d LLL' : 'ccc, d LLL yyyy');
+    };
+    const time = f('h:mm a');
     return {
       timezone,
       zone: zoneLabel(timezone),
-      time: f('h:mm a'),
+      time,
       date: f('d LLL yyyy'),
       short: f('d LLL'),
       weekday: f('cccc'),
@@ -21,14 +30,9 @@ export function useDates() {
       parts: (iso: string) => utcToZonedParts(iso, timezone),
       today,
       /** "Today", "Tomorrow", "Fri, 26 Dec". */
-      day: (iso: string) => {
-        const d = DateTime.fromISO(iso, { zone: timezone }).startOf('day');
-        const diff = Math.round(d.diff(DateTime.now().setZone(timezone).startOf('day'), 'days').days);
-        if (diff === 0) return 'Today';
-        if (diff === 1) return 'Tomorrow';
-        if (diff === -1) return 'Yesterday';
-        return d.setLocale('en-IN').toFormat(d.year === DateTime.now().setZone(timezone).year ? 'ccc, d LLL' : 'ccc, d LLL yyyy');
-      },
+      day,
+      /** Inside a sentence: "tomorrow, 6:00 pm", "Fri, 26 Dec, 6:00 pm". */
+      inText: (iso: string) => `${day(iso).replace(/^(Today|Tomorrow|Yesterday)$/, (w) => w.toLowerCase())}, ${time(iso)}`,
     };
   }, [timezone]);
 }

@@ -15,6 +15,13 @@ export function Picture({ url, kind, className }: { url: string | null; kind: st
 }
 
 export function PostThumb({ target, className, showPlatform = true }: { target: TargetDto; className?: string; showPlatform?: boolean }) {
+  // A plan has no picture yet, so its platform stands in for one.
+  if (!target.thumbnailUrl && !target.mediaKind)
+    return (
+      <span className={cn('grid h-11 w-[72px] shrink-0 place-items-center rounded-md border border-dashed', className)}>
+        <PlatformIcon platform={target.platform} slot={target.accountSlot} className="size-5" />
+      </span>
+    );
   return (
     <span className={cn('relative block h-11 w-[72px] shrink-0 overflow-hidden rounded-md border bg-raised', className)}>
       <Picture url={target.thumbnailUrl} kind={target.mediaKind} />

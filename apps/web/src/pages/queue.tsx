@@ -35,7 +35,7 @@ export default function Queue() {
   return (
     <>
       <PageHeader
-        title="Scheduled Queue"
+        title="Queue"
         sub={data ? `${plural(data.total, 'post')} waiting to go out` : ' '}
         actions={
           <>
@@ -190,15 +190,18 @@ function ByDay({ items }: { items: TargetDto[] }) {
   );
 }
 
+/** Videos that already wait on YouTube keep their own time. */
+const inLine = (t: TargetDto) => t.status === 'scheduled' && !t.handedOff;
+
 /** Within one account, posts can trade places: the times stay, the posts move between them. */
 function Reorderable({ items, accountId }: { items: TargetDto[]; accountId: string }) {
   const [order, setOrder] = useState(items);
   useEffect(() => setOrder(items), [items]);
   const save = useAction((orderedIds: string[]) => api.post('/targets/reorder', { accountId, orderedIds }), { success: 'New order saved.' });
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
-  const movable = order.filter((t) => t.status === 'scheduled');
-  const fixed = order.filter((t) => t.status !== 'scheduled');
-  const slots = items.filter((t) => t.status === 'scheduled').map((t) => t.scheduledAt!);
+  const movable = order.filter(inLine);
+  const fixed = order.filter((t) => !inLine(t));
+  const slots = items.filter(inLine).map((t) => t.scheduledAt!);
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;

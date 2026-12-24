@@ -12,8 +12,9 @@ import { Card, CardHeader, LoadError, PageHeader, Skeleton } from '@/components/
 import { Confirm } from '@/components/ui/overlays.tsx';
 import { UploadBar, uploadLine } from '@/components/upload-tray.tsx';
 import { MediaPicker } from '@/features/compose/media-picker.tsx';
-import { defaultWhen, emptyDraft, issuesFor, toTargets, type Studio } from '@/features/compose/state.ts';
+import { emptyDraft, issuesFor, toTargets, type Studio } from '@/features/compose/state.ts';
 import { TagInput } from '@/features/compose/tag-input.tsx';
+import { defaultWhen } from '@/features/plan/state.ts';
 import { Picture } from '@/features/posts/thumb.tsx';
 import { api, ApiError, messageOf } from '@/lib/api.ts';
 import { cn } from '@/lib/cn.ts';
@@ -136,7 +137,7 @@ function Bulk({ settings, accounts }: { settings: UserSettings; accounts: Accoun
       leaving.current = true;
       void refreshSchedule();
       toast.success(`${plural(created, 'post')} scheduled on ${plural(chosen.length, 'account')}.`);
-      await navigate('/calendar');
+      await navigate('/');
     } catch (err) {
       const index = err instanceof ApiError ? (err.details as { index?: number } | undefined)?.index : undefined;
       if (index !== undefined) document.getElementById(`bulk-${items[index]!.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });

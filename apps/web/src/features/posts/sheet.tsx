@@ -7,20 +7,21 @@ import {
   type TargetDto,
   type YoutubeMetadata,
 } from '@scc/shared';
-import { CalendarClock, ChevronRight, CircleCheck, Copy, ExternalLink, Pencil, RotateCcw, X } from 'lucide-react';
+import { CalendarClock, CalendarCheck2, ChevronRight, CircleCheck, Copy, ExternalLink, Link2, Pencil, RotateCcw, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { AccountAvatar } from '@/components/platform.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { LoadError, Notice, Skeleton } from '@/components/ui/misc.tsx';
 import { Sheet, SheetClose } from '@/components/ui/overlays.tsx';
+import { useEditPost } from '@/features/plan/open.tsx';
 import { PostResults } from '@/features/results/post-results.tsx';
 import { cn } from '@/lib/cn.ts';
 import { countdown, useDates, useNow } from '@/lib/format.ts';
 import { usePost, useTarget, useTargetLogs } from '@/lib/queries.ts';
-import { copyText, PostMenu, usePostDialog, useRetry } from './actions.tsx';
+import { copyText, PostMenu, useMarkPosted, usePostDialog, useReopen, useRetry } from './actions.tsx';
 import { useOpenPost } from './sheet-link.ts';
-import { can, StatusBadge } from './status.tsx';
+import { can, isHeld, StatusBadge } from './status.tsx';
 import { Picture } from './thumb.tsx';
 
 export function PostSheet() {
@@ -53,6 +54,8 @@ function Details({ target: t }: { target: TargetDto }) {
   const dialog = usePostDialog((s) => s.open);
   const open = useOpenPost();
   const retry = useRetry();
+  const mark = useMarkPosted();
+  const edit = useEditPost();
   const { data: post } = usePost(t.postId);
   const platform = PLATFORM_NAME[t.platform];
   const siblings = post?.targets.filter((s) => s.id !== t.id) ?? [];
@@ -78,7 +81,7 @@ function Details({ target: t }: { target: TargetDto }) {
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="space-y-5 p-4 sm:p-5">
           <div className="flex gap-4">
-            <div className={cn('shrink-0 overflow-hidden rounded-lg border bg-raised', portrait ? 'aspect-[9/16] w-24' : 'aspect-video w-40')}>
+            <div className={cn('shrink-0 overflow-hidden rounded-lg border bg-raised', !t.thumbnailUrl && !t.mediaKind && 'hidden', portrait ? 'aspect-[9/16] w-24' : 'aspect-video w-40')}>
               {post?.media?.url && post.media.kind === 'video' ? (
                 <video src={post.media.url} poster={t.thumbnailUrl ?? undefined} controls preload="none" playsInline className="size-full object-cover" />
               ) : (
@@ -125,14 +128,24 @@ function Details({ target: t }: { target: TargetDto }) {
             <Notice
               tone="busy"
               action={
-                <Button size="xs" onClick={() => dialog('posted', t)}>
-                  <CircleCheck /> Mark as posted
+                <Button size="xs" loading={mark.isPending} onClick={() => mark.mutate({ target: t })}>
+                  <CircleCheck /> Posted
                 </Button>
               }
             >
-              It is time to post this by hand. Copy the caption below, post on {platform}, then paste the link.
+              Time to post this on {platform}. {t.accountStatus === 'disconnected' ? 'Tick it off when it is done.' : 'It is ticked off by itself once the post is found on your account.'}
             </Notice>
           )}
+          {isHeld(t) && (
+            <Notice tone="info" icon={<CalendarCheck2 />}>
+              Scheduled in YouTube Studio, so YouTube publishes it by itself. You can move it from here. To change or cancel it, use{' '}
+              <a href="https://studio.youtube.com" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                YouTube Studio
+              </a>
+              .
+            </Notice>
+          )}
+          {t.plan && <PlanNote target={t} />}
           {t.warnings.map((w) => (
             <Notice key={w} tone="busy">
               {w}
@@ -147,11 +160,15 @@ function Details({ target: t }: { target: TargetDto }) {
                 <ExternalLink /> Open on {platform}
               </a>
             </Button>
+          ) : can.addLink(t) ? (
+            <Button className="w-full" onClick={() => dialog('posted', t)}>
+              <Link2 /> Add its link
+            </Button>
           ) : (
             (can.edit(t) || can.reschedule(t)) && (
               <div className="flex gap-2">
                 {can.edit(t) && (
-                  <Button className="flex-1" onClick={() => void navigate(`/compose/${t.postId}?account=${t.accountId}`)}>
+                  <Button className="flex-1" onClick={() => edit(t)}>
                     <Pencil /> Edit
                   </Button>
                 )}
@@ -163,7 +180,7 @@ function Details({ target: t }: { target: TargetDto }) {
           )}
 
           <Section
-            title={t.platform === 'youtube' ? 'Description' : 'Caption'}
+            title={t.publishMethod === 'manual' && t.source === 'app' && !t.platformPostId ? 'Caption or notes' : t.platform === 'youtube' ? 'Description' : 'Caption'}
             aside={
               t.caption && (
                 <Button variant="ghost" size="xs" onClick={() => void copyText(t.caption, 'Caption')}>
@@ -209,13 +226,39 @@ const Section = (props: { title: string; aside?: ReactNode; children: ReactNode 
   </section>
 );
 
+/** What was planned, next to what really went out. */
+function PlanNote({ target: t }: { target: TargetDto }) {
+  const dates = useDates();
+  const reopen = useReopen();
+  const plan = t.plan!;
+  const found = t.platformPostId !== null;
+  return (
+    <p className="text-[13px] leading-relaxed text-muted">
+      Your plan: <span className="text-text">{plan.title || 'Untitled'}</span>
+      {plan.scheduledAt && `, ${dates.inText(plan.scheduledAt)}`}.{' '}
+      {can.reopen(t) && (
+        <button className="underline underline-offset-4 hover:text-text" disabled={reopen.isPending} onClick={() => reopen.mutate(t)}>
+          {found ? 'Not the same post? Separate them' : 'Not posted after all? Put it back'}
+        </button>
+      )}
+      {found && plan.caption && plan.caption !== t.caption && (
+        <details className="mt-1">
+          <summary className="cursor-pointer text-xs text-faint hover:text-muted">Your notes</summary>
+          <span className="mt-1 block text-[13px] break-words whitespace-pre-wrap">{plan.caption}</span>
+        </details>
+      )}
+    </p>
+  );
+}
+
 function Facts({ target: t }: { target: TargetDto }) {
   const rows: Array<[string, ReactNode]> = [];
-  if (t.source === 'imported') rows.push(['Source', 'Posted outside this app']);
-  else if (t.publishedVia === 'manual') rows.push(['Confirmed by', 'You, with a link']);
-  else if (t.publishedVia === 'api') rows.push(['Confirmed by', PLATFORM_NAME[t.platform]]);
-  if (t.source === 'app') {
-    if (t.publishMethod === 'manual') rows.push(['Method', 'Reminder to post by hand']);
+  if (t.source === 'imported') {
+    if (!isHeld(t)) rows.push(['Source', 'Posted outside this app']);
+  } else if (t.publishedVia === 'manual') rows.push(['Confirmed by', t.publishedUrl ? 'You, with a link' : 'You']);
+  else if (t.publishedVia) rows.push(['Confirmed by', PLATFORM_NAME[t.platform]]);
+  // The settings below only matter when this app does the posting.
+  if (t.source === 'app' && t.publishMethod === 'auto') {
     if (t.platform === 'youtube') {
       const m = t.metadata as YoutubeMetadata;
       rows.push(['Visibility', { public: 'Public', unlisted: 'Unlisted', private: 'Private' }[m.privacyStatus]]);

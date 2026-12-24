@@ -1,6 +1,7 @@
 import type { AccountDto, MediaDto, PostDto, TargetDto, UserSettings } from '@scc/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultWhen, emptyDraft, fingerprint, issuesFor, newStudio, studioFrom, timeFor, toTargets } from '../src/features/compose/state.ts';
+import { emptyDraft, fingerprint, issuesFor, newStudio, studioFrom, timeFor, toTargets } from '../src/features/compose/state.ts';
+import { defaultWhen } from '../src/features/plan/state.ts';
 
 const settings = {
   timezone: 'Asia/Kolkata',

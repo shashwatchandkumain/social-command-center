@@ -64,9 +64,18 @@ export interface HistoryItem {
   url: string | null;
   thumbnailUrl: string | null;
   publishedAt: Date;
-  isShort?: boolean;
+  /** Not live yet: the platform itself will publish it at `publishedAt`. */
+  scheduled?: boolean;
   metrics: Partial<Metrics>;
 }
+
+export interface HistoryRequest {
+  /** Every earlier post, up to HISTORY_LIMIT, instead of the newest 50. */
+  all: boolean;
+  /** Posts known to be waiting on the platform, looked up even when they are not among the newest. */
+  held: string[];
+}
+export const HISTORY_LIMIT = 500;
 
 export interface DailyMetrics {
   date: string;
@@ -152,7 +161,7 @@ export interface PlatformClient {
   missingScopes(granted: string[]): string[];
   profile(token: TokenSource): Promise<ProfileInfo>;
   publish(ctx: PublishContext): Promise<StepResult>;
-  history(token: TokenSource, profile: { platformAccountId: string; metadata: Record<string, unknown> }): Promise<HistoryItem[]>;
+  history(token: TokenSource, profile: { platformAccountId: string; metadata: Record<string, unknown> }, want: HistoryRequest): Promise<HistoryItem[]>;
   daily(token: TokenSource, platformAccountId: string, from: string, to: string): Promise<DailyMetrics[]>;
   /** Only where reach arrives as separate daily files. Returns the files created after `after`. */
   reachReports?(token: TokenSource, after: Date | null): Promise<ReachReport[]>;

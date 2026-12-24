@@ -11,6 +11,7 @@ import { Card, CardHeader, Empty, LoadError, Notice, Skeleton } from '@/componen
 import { cn } from '@/lib/cn.ts';
 import { compact, useDates } from '@/lib/format.ts';
 import { useAnalytics } from '@/lib/queries.ts';
+import { Activity } from './activity.tsx';
 import { METRIC_LABEL } from './stats.ts';
 
 const Lines = lazy(() => import('@/components/charts/lines.tsx'));
@@ -86,6 +87,11 @@ export function Trends({ accounts, account }: { accounts: AccountDto[]; account:
             <PlatformSection key={p} platform={p} data={data} accounts={accounts.filter((a) => a.platform === p && data.accounts.some((d) => d.accountId === a.id))} period={period} />
           ))}
           <Notes data={data} accounts={accounts} />
+        </div>
+      )}
+      {!account && (
+        <div className="mt-4">
+          <Activity accounts={accounts} />
         </div>
       )}
     </>

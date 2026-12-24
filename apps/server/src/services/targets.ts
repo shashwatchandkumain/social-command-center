@@ -2,6 +2,7 @@ import {
   instagramMetadataSchema,
   youtubeMetadataSchema,
   type Page,
+  type PlanDto,
   type Platform,
   type TargetDto,
   type TargetQuery,
@@ -40,6 +41,7 @@ export interface TargetRow {
   warnings: string[];
   remindedAt: Date | null;
   publishState: PublishState;
+  plan: PlanDto | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -47,7 +49,7 @@ export interface TargetRow {
 export const targetColumns = (sql: Db) => sql`
   t.id, t.post_id, t.user_id, t.account_id, t.platform, t.title, t.caption, t.metadata, t.cover_asset_id, t.publish_method, t.status,
   t.scheduled_at, t.published_at, t.published_via, t.platform_post_id, t.published_url, t.platform_thumbnail_url, t.progress,
-  t.error_code, t.error_message, t.retryable, t.warnings, t.reminded_at, t.publish_state, t.created_at, t.updated_at`;
+  t.error_code, t.error_message, t.retryable, t.warnings, t.reminded_at, t.publish_state, t.plan, t.created_at, t.updated_at`;
 
 const viewColumns = (sql: Db) => sql`
   ${targetColumns(sql)},
@@ -68,6 +70,9 @@ const viewFrom = (sql: Db) => sql`
     select s.metrics, s.captured_at from scc.analytics_snapshots s where s.target_id = t.id order by s.metric_date desc limit 1
   ) n on t.status = 'published'`;
 
+/** Scheduled on the platform itself, for example in YouTube Studio. The platform publishes it, not this app. */
+export const isHeld = (t: Pick<TargetRow, 'status' | 'platformPostId'>) => t.status === 'scheduled' && t.platformPostId !== null;
+
 /** What a post is called in lists and messages. Instagram has no titles, so its caption speaks for it. */
 export function displayTitle(t: { platform: string; title: string; caption: string }, postTitle?: string | null): string {
   const firstLine = t.caption.trim().split('\n')[0]!.slice(0, 120);
@@ -80,10 +85,7 @@ type ViewRow = TargetRow & Record<string, any>;
 export async function toTargetDto(app: App, r: ViewRow): Promise<TargetDto> {
   const inFlight = r.status === 'uploading' || r.status === 'processing';
   const handedOff =
-    r.status === 'processing' &&
-    r.scheduledAt !== null &&
-    r.scheduledAt > app.now() &&
-    Boolean(r.publishState.publishAt || r.publishState.containerId);
+    isHeld(r) || (r.status === 'processing' && r.scheduledAt !== null && r.scheduledAt > app.now() && Boolean(r.publishState.publishAt || r.publishState.containerId));
   return {
     id: r.id,
     postId: r.postId,
@@ -115,7 +117,8 @@ export async function toTargetDto(app: App, r: ViewRow): Promise<TargetDto> {
       r.platformThumbnailUrl,
     progress: r.progress,
     handedOff,
-    awaitingManualPost: r.publishMethod === 'manual' && r.status === 'scheduled' && r.remindedAt !== null,
+    awaitingManualPost: r.publishMethod === 'manual' && r.status === 'scheduled' && !isHeld(r) && r.scheduledAt! <= app.now(),
+    plan: r.plan && { ...r.plan, scheduledAt: r.plan.scheduledAt && new Date(r.plan.scheduledAt).toISOString() },
     errorCode: r.errorCode,
     errorMessage: r.errorMessage,
     retryable: r.retryable,

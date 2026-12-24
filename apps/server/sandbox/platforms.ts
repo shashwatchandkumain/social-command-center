@@ -24,6 +24,9 @@ export interface FakeVideo {
   thumbnail: boolean;
   notifySubscribers: string;
   madeForKids: boolean;
+  embeddable?: boolean;
+  /** When it became public. */
+  releasedAt?: number;
 }
 interface Session {
   id: string;
@@ -217,6 +220,7 @@ export function createFakePlatforms(s: FakeState): Express {
     if (v.uploadStatus === 'uploaded' && s.now() >= v.processedAt) v.uploadStatus = 'processed';
     if (v.publishAt && s.now() >= Date.parse(v.publishAt) && !s.lockPrivate) {
       v.privacyStatus = 'public';
+      v.releasedAt = Date.parse(v.publishAt);
       v.publishAt = null;
     }
     return v;
@@ -235,8 +239,14 @@ export function createFakePlatforms(s: FakeState): Express {
   app.get('/youtube/v3/playlistItems', (req, res) => {
     const id = yt(req, res);
     if (!id) return;
-    const mine = [...s.videos.values()].filter((v) => v.channelId === id).reverse().slice(0, 50);
-    res.json({ items: mine.map((v) => ({ contentDetails: { videoId: v.id, videoPublishedAt: new Date(v.uploadedAt).toISOString() } })) });
+    const start = Number(req.query.pageToken ?? 0);
+    const mine = [...s.videos.values()].filter((v) => v.channelId === id).reverse();
+    res.json({
+      items: mine.slice(start, start + 50).map(view).map((v) => ({
+        contentDetails: { videoId: v.id, ...(v.privacyStatus === 'private' ? {} : { videoPublishedAt: new Date(v.releasedAt ?? v.uploadedAt).toISOString() }) },
+      })),
+      ...(mine.length > start + 50 ? { nextPageToken: String(start + 50) } : {}),
+    });
   });
   app.get('/youtube/v3/videos', (req, res) => {
     const id = yt(req, res);
@@ -251,7 +261,7 @@ export function createFakePlatforms(s: FakeState): Express {
           {
             id: v.id,
             snippet: { title: v.title, description: v.description, publishedAt: new Date(v.uploadedAt).toISOString(), thumbnails: {} },
-            status: { uploadStatus: v.uploadStatus, privacyStatus: v.privacyStatus, failureReason: v.failureReason, publishAt: v.publishAt ?? undefined },
+            status: { uploadStatus: v.uploadStatus, privacyStatus: v.privacyStatus, failureReason: v.failureReason, publishAt: v.publishAt ?? undefined, embeddable: v.embeddable ?? true, selfDeclaredMadeForKids: v.madeForKids },
             statistics: { viewCount: String(numbers(v.id).views ?? 0), likeCount: String(numbers(v.id).likes ?? 0), commentCount: String(numbers(v.id).comments ?? 0) },
           },
         ];
@@ -263,8 +273,11 @@ export function createFakePlatforms(s: FakeState): Express {
     if (!id) return;
     const v = s.videos.get(req.body.id);
     if (!v || v.channelId !== id) return void res.status(404).json(gError(404, 'videoNotFound'));
+    // As YouTube does: whatever the update leaves out goes back to its default.
     v.privacyStatus = req.body.status.privacyStatus;
     v.publishAt = req.body.status.publishAt ?? null;
+    v.embeddable = req.body.status.embeddable ?? true;
+    v.madeForKids = req.body.status.selfDeclaredMadeForKids ?? false;
     res.json({ id: v.id, status: req.body.status });
   });
   app.post('/upload/youtube/v3/thumbnails/set', express.raw({ type: '*/*', limit: '60mb' }), (req, res) => {
@@ -442,7 +455,10 @@ export function createFakePlatforms(s: FakeState): Express {
   });
   g.get(['/:user/media', '/:user/stories'], (req, res) => {
     const stories = req.path.endsWith('stories');
-    res.json({ data: s.posts.filter((p) => p.userId === req.params.user && (p.type === 'STORIES') === stories).reverse().map(node) });
+    const mine = s.posts.filter((p) => p.userId === req.params.user && (p.type === 'STORIES') === stories).reverse();
+    const start = Number(req.query.after ?? 0);
+    const end = start + Number(req.query.limit ?? 25);
+    res.json({ data: mine.slice(start, end).map(node), paging: { cursors: { after: String(end) }, ...(mine.length > end ? { next: 'https://graph.instagram.com/next' } : {}) } });
   });
   g.get('/:id/insights', (req, res) => {
     const p = s.posts.find((x) => x.id === req.params.id);

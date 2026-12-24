@@ -188,3 +188,9 @@ export function parsePlatformUrl(platform: Platform, raw: string): { url: string
     ? { url: `https://www.instagram.com${url.pathname}`, postId: null }
     : null;
 }
+
+/** What two links to the same post have in common: YouTube's video id, or Instagram's short code. */
+export function postKey(platform: Platform, raw: string): string | null {
+  const link = parsePlatformUrl(platform, raw);
+  return link && (link.postId ?? /\/(?:p|reel|reels|tv)\/([\w-]+)/.exec(link.url)?.[1] ?? null);
+}

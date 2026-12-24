@@ -2,11 +2,9 @@ import type { AccountDto, MeDto } from '@scc/shared';
 import {
   CalendarDays,
   ChartColumn,
-  CircleCheck,
   FileText,
   FlaskConical,
   Images,
-  LayoutDashboard,
   ListOrdered,
   LogOut,
   Menu as MenuIcon,
@@ -18,11 +16,14 @@ import {
   Settings,
   Sun,
   TriangleAlert,
+  Upload,
   Users,
   X,
 } from 'lucide-react';
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { PlanDialog } from '@/features/plan/dialog.tsx';
+import { usePlan } from '@/features/plan/open.tsx';
 import { PostDialogs } from '@/features/posts/actions.tsx';
 import { PostSheet } from '@/features/posts/sheet.tsx';
 import { api } from '@/lib/api.ts';
@@ -37,15 +38,17 @@ import { Skeleton } from './ui/misc.tsx';
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Sheet, SheetClose, Tip } from './ui/overlays.tsx';
 import { UploadTray } from './upload-tray.tsx';
 
-const NAV: Array<{ to: string; label: string; icon: ReactNode; count?: 'scheduled' | 'drafts' }> = [
-  { to: '/', label: 'Overview', icon: <LayoutDashboard /> },
-  { to: '/calendar', label: 'Content Calendar', icon: <CalendarDays /> },
-  { to: '/posts', label: 'All Posts', icon: <Rows3 /> },
-  { to: '/queue', label: 'Scheduled Queue', icon: <ListOrdered />, count: 'scheduled' },
-  { to: '/published', label: 'Published Posts', icon: <CircleCheck /> },
+const NAV = [
+  { to: '/', label: 'Calendar', icon: <CalendarDays /> },
+  { to: '/posts', label: 'Posts', icon: <Rows3 /> },
+  { to: '/analytics', label: 'Analytics', icon: <ChartColumn /> },
+];
+/** Only with file storage, because without it nothing can be uploaded. */
+const NAV_AUTO: Array<{ to: string; label: string; icon: ReactNode; count?: 'scheduled' | 'drafts' }> = [
+  { to: '/compose', label: 'Upload and schedule', icon: <Upload /> },
+  { to: '/queue', label: 'Queue', icon: <ListOrdered />, count: 'scheduled' },
   { to: '/drafts', label: 'Drafts', icon: <FileText />, count: 'drafts' },
   { to: '/media', label: 'Media Library', icon: <Images /> },
-  { to: '/analytics', label: 'Analytics', icon: <ChartColumn /> },
 ];
 const NAV_END = [
   { to: '/accounts', label: 'Accounts', icon: <Users /> },
@@ -117,6 +120,7 @@ export function Shell({ me }: { me: MeDto }) {
       </Sheet>
       <PostSheet />
       <PostDialogs />
+      <PlanDialog />
       <UploadTray />
     </div>
   );
@@ -138,16 +142,16 @@ function useThemeFromSettings(me: MeDto) {
   useEffect(() => setTheme(saved), [saved, setTheme]);
 }
 
-/** C creates, / searches, as in other tools for heavy users. */
+/** C plans a post, / searches, as in other tools for heavy users. */
 function useShortcuts() {
-  const navigate = useNavigate();
+  const plan = usePlan((s) => s.open);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (e.metaKey || e.ctrlKey || e.altKey || el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || document.querySelector('[role=dialog],[role=alertdialog],[role=menu]')) return;
       if (e.key === 'c') {
         e.preventDefault();
-        void navigate('/compose');
+        plan();
       } else if (e.key === '/') {
         e.preventDefault();
         document.getElementById('global-search')?.focus();
@@ -155,11 +159,12 @@ function useShortcuts() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [navigate]);
+  }, [plan]);
 }
 
 function Sidebar({ me }: { me: MeDto }) {
   const { collapsed } = useUi();
+  const plan = usePlan((s) => s.open);
   return (
     <aside className={cn('sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-sidebar transition-[width] duration-200 lg:flex', collapsed ? 'w-[60px]' : 'w-[232px]')}>
       <Link to="/" className="flex h-14 items-center gap-2.5 px-4" aria-label="Social Command Center">
@@ -167,11 +172,9 @@ function Sidebar({ me }: { me: MeDto }) {
         {!collapsed && <span className="text-[11px] leading-[1.2] font-semibold tracking-[0.08em]">SOCIAL<br />COMMAND CENTER</span>}
       </Link>
       <div className="px-3 pt-1 pb-3">
-        <Tip label={<>Create post (C)</>} side="right">
-          <Button asChild variant="primary" className={cn('w-full', collapsed && 'px-0')}>
-            <Link to="/compose" aria-label="Create post">
-              <Plus /> {!collapsed && 'Create post'}
-            </Link>
+        <Tip label={<>Plan a post (C)</>} side="right">
+          <Button variant="primary" aria-label="Plan a post" className={cn('w-full', collapsed && 'px-0')} onClick={() => plan()}>
+            <Plus /> {!collapsed && 'Plan a post'}
           </Button>
         </Tip>
       </div>
@@ -244,17 +247,28 @@ function ThemeButton({ label }: { label?: boolean }) {
 function NavList({ collapsed }: { collapsed: boolean }) {
   const { data: overview } = useOverview();
   const { data: accounts } = useAccounts();
+  const { data: system } = useSystem();
   return (
     <>
       <ul className="space-y-0.5">
         {NAV.map((n) => (
-          <NavItem key={n.to} {...n} collapsed={collapsed} badge={n.count && overview ? overview.counts[n.count] || undefined : undefined} />
+          <NavItem key={n.to} {...n} collapsed={collapsed} />
         ))}
       </ul>
       <div className={cn('mt-4', !collapsed && 'mb-1')}>
         {collapsed ? <div className="mx-2 mb-2 border-t" /> : <h2 className="px-2.5 pb-1.5 text-xs text-faint">Channels</h2>}
         <ul className="space-y-0.5">{accounts?.map((a) => <ChannelItem key={a.id} account={a} collapsed={collapsed} />)}</ul>
       </div>
+      {system?.storage.configured && (
+        <div className="mt-4">
+          {collapsed ? <div className="mx-2 mb-2 border-t" /> : <h2 className="px-2.5 pb-1.5 text-xs text-faint">Auto-posting</h2>}
+          <ul className="space-y-0.5">
+            {NAV_AUTO.map((n) => (
+              <NavItem key={n.to} {...n} collapsed={collapsed} badge={n.count && overview ? overview.counts[n.count] || undefined : undefined} />
+            ))}
+          </ul>
+        </div>
+      )}
       <ul className="mt-4 space-y-0.5">
         {NAV_END.map((n) => (
           <NavItem key={n.to} {...n} collapsed={collapsed} />
@@ -334,20 +348,21 @@ function Topbar() {
 }
 
 function BottomNav({ onMore }: { onMore: () => void }) {
+  const plan = usePlan((s) => s.open);
   const cell = ({ isActive }: { isActive: boolean }) => cn('flex flex-1 flex-col items-center gap-1 pt-2 text-[10.5px] [&_svg]:size-5', isActive ? 'text-text' : 'text-faint');
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar/95 pb-[max(8px,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
       <NavLink to="/" end className={cell}>
-        <LayoutDashboard /> Overview
-      </NavLink>
-      <NavLink to="/calendar" className={cell}>
         <CalendarDays /> Calendar
       </NavLink>
-      <Link to="/compose" aria-label="Create post" className="flex flex-1 items-center justify-center pt-1.5">
+      <NavLink to="/posts" className={cell}>
+        <Rows3 /> Posts
+      </NavLink>
+      <button aria-label="Plan a post" className="flex flex-1 items-center justify-center pt-1.5" onClick={() => plan()}>
         <span className="grid size-11 place-items-center rounded-xl bg-primary text-on-primary">
           <Plus className="size-5" />
         </span>
-      </Link>
+      </button>
       <NavLink to="/analytics" className={cell}>
         <ChartColumn /> Analytics
       </NavLink>
@@ -372,7 +387,7 @@ function Banners({ me }: { me: MeDto }) {
         <div role="alert" className="flex items-center justify-center gap-2 border-b border-bad/30 bg-bad-soft px-4 py-1.5 text-center text-xs text-bad">
           <TriangleAlert className="size-3.5 shrink-0" />
           <span>
-            The scheduler is not running{system.worker.lastSeenAt ? ` (last seen ${ago(system.worker.lastSeenAt)})` : ''}. Scheduled posts wait until it is back.{' '}
+            The background worker is not running{system.worker.lastSeenAt ? ` (last seen ${ago(system.worker.lastSeenAt)})` : ''}. Reminders, new numbers and automatic posts wait until it is back.{' '}
             <Link to="/settings#system" className="font-medium underline underline-offset-2">
               See status
             </Link>

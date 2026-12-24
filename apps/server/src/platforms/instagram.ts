@@ -2,9 +2,9 @@ import { composeInstagramCaption, type InstagramMetadata, type Metrics } from '@
 import { form, NetworkError, request, type HttpResult } from '../lib/http.ts';
 import type { Endpoints } from './endpoints.ts';
 import {
+  HISTORY_LIMIT,
   PublishError,
   type DailyMetrics,
-  type HistoryItem,
   type PlatformClient,
   type PublishContext,
   type StepResult,
@@ -323,25 +323,38 @@ export function createInstagram(cfg: { appId: string; appSecret: string; version
 
     publish,
 
-    async history(token, { platformAccountId }) {
-      const { data = [] } = await call<{ data?: MediaNode[] }>(
-        token,
-        `${platformAccountId}/media?fields=id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count&limit=50`,
-      );
-      const out: HistoryItem[] = [];
-      for (const m of data) {
-        const insights = await postInsights(token, m);
-        out.push({
-          platformPostId: m.id,
-          title: (m.caption ?? '').split('\n')[0]!.slice(0, 120) || 'Instagram post',
-          caption: m.caption ?? '',
-          url: m.permalink ?? null,
-          thumbnailUrl: m.thumbnail_url ?? (m.media_type === 'VIDEO' ? null : (m.media_url ?? null)),
-          publishedAt: new Date(m.timestamp),
-          metrics: { likes: m.like_count ?? null, comments: m.comments_count ?? null, ...insights },
-        });
+    async history(token, { platformAccountId }, { all }) {
+      const fields = 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count';
+      const nodes: MediaNode[] = [];
+      let after: string | undefined;
+      do {
+        const page = await call<{ data?: MediaNode[]; paging?: { cursors?: { after?: string }; next?: string } }>(
+          token,
+          `${platformAccountId}/media?fields=${fields}&limit=50${after ? `&after=${encodeURIComponent(after)}` : ''}`,
+        );
+        nodes.push(...(page.data ?? []));
+        after = page.paging?.next ? page.paging.cursors?.after : undefined;
+      } while (all && after && nodes.length < HISTORY_LIMIT);
+
+      // Insights take a request per post. If Instagram has had enough while reading old ones, those keep their likes and comments.
+      const insights: Array<Partial<Metrics>> = [];
+      for (let i = 0; i < nodes.length; i += 5) {
+        try {
+          insights.push(...(await Promise.all(nodes.slice(i, i + 5).map((m) => postInsights(token, m)))));
+        } catch (err) {
+          if (i < 50) throw err;
+          break;
+        }
       }
-      return out;
+      return nodes.map((m, i) => ({
+        platformPostId: m.id,
+        title: (m.caption ?? '').split('\n')[0]!.slice(0, 120) || 'Instagram post',
+        caption: m.caption ?? '',
+        url: m.permalink ?? null,
+        thumbnailUrl: m.thumbnail_url ?? (m.media_type === 'VIDEO' ? null : (m.media_url ?? null)),
+        publishedAt: new Date(m.timestamp),
+        metrics: { likes: m.like_count ?? null, comments: m.comments_count ?? null, ...insights[i] },
+      }));
     },
 
     async daily(token, platformAccountId, from, to) {

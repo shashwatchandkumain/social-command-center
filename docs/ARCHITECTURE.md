@@ -25,7 +25,21 @@ The worker runs inside the API process by default. Set `WORKER_MODE=separate` to
 
 **Files go from the browser to storage in 16 MB parts** with signed links. The API never carries the video, an interrupted upload continues where it stopped, and only the server decides file names, types and size limits.
 
-## How a post gets published
+## Plans and real posts
+
+A *plan* is a post you make yourself: a title, a time and an account, without a file. It needs no connection and no storage.
+
+**Every sync reads what is really on the account**: all posts the first time and once a week (up to 500), otherwise the latest 50. YouTube also returns private videos with a release time, which is how videos scheduled in YouTube Studio reach the calendar. Those stay in YouTube's hands. They can be moved from here, which changes the release time on YouTube and nothing else, and they are never made private again once they are live. The next sync is set for just after the next release. Instagram offers no such list, so posts scheduled in its own app cannot be shown.
+
+**A newly found post is matched with an open plan** on the same account, in this order:
+
+1. the link you gave when ticking it off;
+2. a similar title or caption: at least two shared words, and most of the words in the plan, within three days of it;
+3. the time: from three hours before the plan to a day after it. The closest pair wins, and each post answers at most one plan.
+
+The matched plan becomes the real post, with its title, link and numbers, and remembers what was planned. **Separate them** undoes it for good: both stand on their own afterwards.
+
+## How a post gets published automatically
 
 Each account in a post is its own *target* with its own caption, time, status and job. One failing never holds up another.
 
@@ -42,9 +56,9 @@ Each account in a post is its own *target* with its own caption, time, status an
 
 **Failures.** Temporary problems are retried with growing pauses. Permanent ones, such as a refused file, fail straight away with the reason in plain words and a Retry button. Running out of a daily allowance waits for the allowance to return. A post that could not go out within 6 hours of its time (adjustable) is marked missed and is not posted late without you knowing.
 
-**Manual posts.** For an account that cannot publish through the API you can choose "Remind me". You get a notification with the file and caption ready to copy, and you confirm when it is posted.
+**Manual posts.** For an account that cannot publish through the API you can choose "Remind me". It then works like a plan, with the file and caption ready to copy.
 
-**Published** always means the platform confirmed it and returned an ID and link.
+**Published** means one of two things, and the post says which: the platform confirmed it, or you ticked it off yourself. The app never claims a post is live on its own.
 
 ## Security
 
@@ -64,7 +78,7 @@ Each account in a post is its own *target* with its own caption, time, status an
 
 - **YouTube allows 100 API uploads a day** per Google Cloud project by default.
 - **YouTube community posts, end screens and cards** are not offered by the API.
-- **Instagram needs a professional account** (Creator or Business). Personal accounts can only use "Remind me".
+- **Instagram needs a professional account** (Creator or Business). Personal accounts can be planned for, but not connected.
 - **Instagram music, stickers, polls and links in Stories** are not offered by the API.
 - **Instagram Reels** can be up to 15 minutes and 300 MB through the API. Images must be JPEG; the form says so before you schedule.
 - **Published posts are edited on the platform itself**, not here.
@@ -74,4 +88,4 @@ Each account in a post is its own *target* with its own caption, time, status an
   - Instagram does not say how many followers a Reel brought. It does for feed photos. For a Reel, the app shows how the whole account's followers moved on the day of posting and the next, and says so.
   - Instagram has no history of follower counts either, so they are recorded from the day you connect.
   - Reach over several days is each day's reach added up. Someone reached on two days counts twice.
-  - Results are collected every six hours for the 50 latest posts of each account. Stories are left out, because their numbers disappear after 24 hours.
+  - Results are collected every six hours for the 50 latest posts of each account, and once a week for up to 500. A free server that sleeps catches up when you open the app. Stories are left out, because their numbers disappear after 24 hours.

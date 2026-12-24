@@ -1,19 +1,22 @@
 # Social Command Center
 
-A private publishing desk for one person: two YouTube channels and two Instagram accounts, one calendar, one place to upload, schedule and see what went out.
+A private content calendar for one person: two YouTube channels and two Instagram accounts, everything planned and everything posted in one place.
 
-Upload a video, pick the accounts, write a different caption for each, choose a time, press Schedule. A background worker publishes it through the official YouTube and Instagram APIs, whether or not your browser is open.
+- **Plan.** Click a day, write what it is, choose the accounts and the time. Drag a post to move it. No accounts, storage or payment needed.
+- **Look back.** Connect the accounts, and up to 500 earlier posts of each appear with views, reach, likes and charts. Videos scheduled in YouTube Studio show up too.
+- **Tick off by itself.** Post as you always do. The app finds the real post, matches it to your plan and shows its numbers there.
+- **Automatic posting, if you want it.** Add file storage, upload once, and a background worker publishes through the official YouTube and Instagram APIs, whether or not your browser is open.
 
 ## Try it in five minutes, without real accounts
 
 Sandbox mode runs small stand-ins for YouTube and Instagram on your computer. It is for looking around. It is refused in production, and nothing it does reaches the real platforms.
 
-You need Node 22 or newer, a free Supabase project and an S3-compatible bucket ([steps 1 and 2 of the setup guide](docs/SETUP.md)).
+You need Node 22 or newer, and a free Supabase project ([step 1 of the setup guide](docs/SETUP.md)). An S3-compatible bucket is only needed to try uploads.
 
 ```bash
 cd social-command-center
 npm install
-cp .env.example .env        # fill in the App, Supabase and Storage parts
+cp .env.example .env        # fill in the App and Supabase parts
 npm run keygen              # paste the result into TOKEN_ENCRYPTION_KEY
 ```
 
@@ -28,7 +31,7 @@ Put `[fail]` in a title or caption to see how a refused post looks.
 
 ## Go live
 
-Follow [docs/SETUP.md](docs/SETUP.md). It covers Supabase, storage, Google Cloud, the Meta app, hosting and GitHub, in order.
+Follow [docs/SETUP.md](docs/SETUP.md). It covers Supabase, hosting, Google Cloud, the Meta app and, if you want automatic posting, storage. All of it works on free plans.
 
 ## Commands
 
@@ -54,7 +57,7 @@ apps/server       Express API, scheduler, YouTube and Instagram clients
   src/platforms   everything that talks to YouTube and Instagram
   sandbox         the stand-in platforms
 packages/shared   types, validation and platform rules used by both
-supabase          database migration
+supabase          database migrations
 docs              setup guide and architecture
 ```
 

@@ -1,6 +1,6 @@
 import type { TargetDto } from '@scc/shared';
-import { TARGET_STATUSES, zonedToUtcIso } from '@scc/shared';
-import { Layers, LayoutGrid, List, ListFilter, Plus, Rows3, Search, X } from 'lucide-react';
+import { zonedToUtcIso } from '@scc/shared';
+import { Layers, LayoutGrid, List, ListFilter, Rows3, Search, X } from 'lucide-react';
 import { DateTime } from 'luxon';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -8,20 +8,33 @@ import { PlatformIcon } from '@/components/platform.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { Input, Segmented, Select } from '@/components/ui/fields.tsx';
 import { Card, Empty, LoadError, PageHeader, SkeletonRows } from '@/components/ui/misc.tsx';
+import { STATUS_GROUPS, type StatusGroup } from '@/features/calendar/status-groups.ts';
+import { PlanButton } from '@/features/plan/open.tsx';
 import { PostMenu } from '@/features/posts/actions.tsx';
 import { useOpenPost } from '@/features/posts/sheet-link.ts';
-import { momentOf, StatusBadge, STATUS_LABEL } from '@/features/posts/status.tsx';
+import { momentOf, StatusBadge } from '@/features/posts/status.tsx';
 import { PostThumb } from '@/features/posts/thumb.tsx';
+import { MiniStats } from '@/features/results/parts.tsx';
 import { cn } from '@/lib/cn.ts';
 import { plural, useDates } from '@/lib/format.ts';
-import { useAccounts, useTargets } from '@/lib/queries.ts';
+import { useAccounts, useSystem, useTargets } from '@/lib/queries.ts';
 
 const PAGE = 40;
+const TABS: Array<{ value: 'all' | StatusGroup; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'scheduled', label: 'Upcoming' },
+  { value: 'published', label: 'Published' },
+  { value: 'draft', label: 'Drafts' },
+  { value: 'failed', label: 'Failed' },
+];
+
+const EMPTY = { all: 'No posts yet', scheduled: 'Nothing planned yet', published: 'Nothing published yet', draft: 'No drafts', failed: 'Nothing has failed', cancelled: 'Nothing was cancelled' };
 
 export default function Posts() {
   const [params, setParams] = useSearchParams();
   const dates = useDates();
   const { data: accounts } = useAccounts();
+  const { data: system } = useSystem();
   const [view, setView] = useState<'table' | 'grid'>(() => (localStorage.getItem('scc-posts-view') === 'grid' ? 'grid' : 'table'));
   const [limit, setLimit] = useState(PAGE);
   const get = (k: string) => params.get(k) ?? '';
@@ -48,39 +61,40 @@ export default function Posts() {
     return () => clearTimeout(t);
   });
 
+  const tab = get('status') in STATUS_GROUPS ? (get('status') as StatusGroup) : 'all';
   const until = get('to') && DateTime.fromISO(get('to')).plus({ days: 1 }).toISODate();
   const { data, error, isPlaceholderData, refetch } = useTargets({
     search: query,
     platform: get('platform'),
     accountId: get('account') ? [get('account')] : [],
-    status: get('status') ? [get('status')] : [],
+    status: tab === 'all' ? [] : [...STATUS_GROUPS[tab]],
+    sort: tab === 'scheduled' ? 'scheduled_asc' : tab === 'published' ? 'published_desc' : undefined,
     from: get('from') ? (zonedToUtcIso(get('from'), '00:00', dates.timezone) ?? undefined) : undefined,
     to: until ? (zonedToUtcIso(until, '00:00', dates.timezone) ?? undefined) : undefined,
     limit,
   });
-  const [more, setMore] = useState(() => ['platform', 'account', 'status', 'from', 'to'].some(get));
-  const filtered = ['search', 'platform', 'account', 'status', 'from', 'to'].some(get);
+  const [more, setMore] = useState(() => ['platform', 'account', 'from', 'to'].some(get));
+  const filtered = ['search', 'platform', 'account', 'from', 'to'].some(get);
+  const clear = () => setParams(tab === 'all' ? {} : { status: tab }, { replace: true });
 
   return (
     <>
       <PageHeader
-        title="All Posts"
-        sub={data ? `${plural(data.total, 'post')}${filtered ? ' match' : ' across your accounts'}` : ' '}
+        title="Posts"
+        sub={data ? `${plural(data.total, 'post')}${filtered ? ' match' : tab === 'all' ? ' across your accounts' : ''}` : ' '}
         actions={
-          <>
+          system?.storage.configured && (
             <Button asChild>
               <Link to="/bulk">
                 <Layers /> Bulk schedule
               </Link>
             </Button>
-            <Button asChild variant="primary">
-              <Link to="/compose">
-                <Plus /> Create post
-              </Link>
-            </Button>
-          </>
+          )
         }
       />
+      <div className="no-scrollbar -mx-4 mb-3 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <Segmented label="Show" value={tab} onChange={(status) => set({ status })} options={get('status') === 'cancelled' ? [...TABS, { value: 'cancelled', label: 'Cancelled' }] : TABS} />
+      </div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="relative min-w-48 flex-1 sm:max-w-64">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-faint" />
@@ -99,7 +113,6 @@ export default function Posts() {
           onChange={(account) => set({ account })}
           options={[{ value: 'all', label: 'All accounts' }, ...(accounts ?? []).filter((a) => !get('platform') || a.platform === get('platform')).map((a) => ({ value: a.id, label: a.label, icon: <PlatformIcon platform={a.platform} slot={a.slot} /> }))]}
         />
-        <Select size="sm" className="w-auto min-w-32" aria-label="Status" value={get('status') || 'all'} onChange={(status) => set({ status })} options={[{ value: 'all', label: 'All statuses' }, ...TARGET_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))]} />
         <div className="flex items-center gap-1.5 max-sm:w-full max-sm:[&>input]:flex-1">
           <Input type="date" aria-label="From date" className="h-8 w-[136px] px-2" value={get('from')} max={get('to') || undefined} onChange={(e) => set({ from: e.target.value })} />
           <span className="text-xs text-faint">to</span>
@@ -107,7 +120,7 @@ export default function Posts() {
         </div>
         </div>
         {filtered && (
-          <Button variant="ghost" size="sm" onClick={() => setParams({}, { replace: true })}>
+          <Button variant="ghost" size="sm" onClick={clear}>
             <X /> Clear
           </Button>
         )}
@@ -137,18 +150,16 @@ export default function Posts() {
           <Card>
             <Empty
               icon={<Rows3 />}
-              title={filtered ? 'No posts match' : 'No posts yet'}
+              title={filtered ? 'No posts match' : EMPTY[tab]}
               action={
                 filtered ? (
-                  <Button onClick={() => setParams({}, { replace: true })}>Clear filters</Button>
+                  <Button onClick={clear}>Clear filters</Button>
                 ) : (
-                  <Button asChild variant="primary">
-                    <Link to="/compose">Create your first post</Link>
-                  </Button>
+                  ['all', 'scheduled'].includes(tab) && <PlanButton variant="primary" />
                 )
               }
             >
-              {filtered ? 'Try fewer filters or another word.' : 'Everything you draft, schedule or publish is listed here.'}
+              {filtered ? 'Try fewer filters or another word.' : tab === 'all' || tab === 'published' ? 'Your earlier posts appear once their account is connected.' : null}
             </Empty>
           </Card>
         ) : view === 'grid' ? (
@@ -202,8 +213,9 @@ export function PostTable({ items, dateLabel = 'Date' }: { items: TargetDto[]; d
                   </button>
                   <p className={cn('mt-0.5 truncate text-xs', t.status === 'failed' ? 'text-bad' : 'text-faint')}>
                     <span className="md:hidden">{at ? `${dates.day(at)}, ${dates.time(at)}` : 'No time set'} · {t.accountLabel}</span>
-                    <span className="max-md:hidden">{t.status === 'failed' ? t.errorMessage : t.caption.split('\n').find((line) => line.trim() && line.trim() !== t.title) || ' '}</span>
+                    <span className={cn('max-md:hidden', t.metrics?.views != null && 'hidden')}>{t.status === 'failed' ? t.errorMessage : t.caption.split('\n').find((line) => line.trim() && line.trim() !== t.title) || ' '}</span>
                   </p>
+                  <MiniStats target={t} />
                 </td>
                 <td className="py-2.5 pr-4 max-md:hidden">
                   <span className="flex items-center gap-2">

@@ -7,11 +7,11 @@ import { PublishError, type PublishContext, type PublishState, type StepResult }
 import { notify, writeLog } from '../services/activity.ts';
 import { flagAccount } from '../services/accounts.ts';
 import { findMedia } from '../services/media.ts';
-import { absorbImported } from '../services/posts.ts';
+import { absorbImported } from '../services/imports.ts';
 import { displayTitle, targetColumns, type TargetRow } from '../services/targets.ts';
 import { tokenSource } from '../services/tokens.ts';
 import { getSettings } from '../services/users.ts';
-import { backoff, finishJob, type Job } from './queue.ts';
+import { backoff, finishJob, scheduleSync, type Job } from './queue.ts';
 
 /** This worker no longer owns the job: it was cancelled, edited, or taken over. Stop without side effects. */
 export class LeaseLostError extends Error {}
@@ -89,12 +89,14 @@ export async function runPublishJob(app: App, job: Job, signal: AbortSignal): Pr
           ...about,
           type: 'manual_reminder',
           title: `Time to post “${title}”`,
-          body: `Post it on ${account!.label} by hand, then paste the link here to mark it done.`,
+          body: `Planned for now on ${account!.label}.`,
           dedupeKey: `manual:${target.id}:${target.scheduledAt!.toISOString()}`,
         });
       });
       await log('info', 'manual_reminder', 'Reminder sent. Waiting for you to post by hand.');
       await finishJob(sql, job, { status: 'succeeded' });
+      // Once it is up, the next look at the account ticks it off.
+      if (account!.status !== 'disconnected') await scheduleSync(sql, target.userId, target.accountId, new Date(now.getTime() + 20 * 60_000));
       return;
     }
 

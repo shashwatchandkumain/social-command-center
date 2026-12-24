@@ -7,7 +7,6 @@ import { ApiError } from './lib/api.ts';
 import { useMe } from './lib/queries.ts';
 import { AuthPage } from './pages/auth.tsx';
 import { AuthCallback, OAuthCallback } from './pages/callbacks.tsx';
-import Overview from './pages/overview.tsx';
 import { SetupScreen } from './pages/setup-screen.tsx';
 
 const CalendarPage = lazy(() => import('./pages/calendar.tsx'));
@@ -15,7 +14,6 @@ const Posts = lazy(() => import('./pages/posts.tsx'));
 const Compose = lazy(() => import('./pages/compose.tsx'));
 const Bulk = lazy(() => import('./pages/bulk.tsx'));
 const Queue = lazy(() => import('./pages/queue.tsx'));
-const Published = lazy(() => import('./pages/published.tsx'));
 const Drafts = lazy(() => import('./pages/drafts.tsx'));
 const Media = lazy(() => import('./pages/media.tsx'));
 const Analytics = lazy(() => import('./pages/analytics.tsx'));
@@ -58,8 +56,14 @@ function CrashPage() {
   );
 }
 const NotFound = () => (
-  <Empty icon={<span className="font-mono text-xs">404</span>} title="There is no page here" action={<Button asChild><a href="/">Go to Overview</a></Button>} />
+  <Empty icon={<span className="font-mono text-xs">404</span>} title="There is no page here" action={<Button asChild><a href="/">Go to Calendar</a></Button>} />
 );
+
+/** Keeps old bookmarks working. */
+function Moved({ to, add = '' }: { to: string; add?: string }) {
+  const { search } = useLocation();
+  return <Navigate replace to={`${to}${search || (add && '?')}${search && add ? '&' : ''}${add}`} />;
+}
 
 const router = createBrowserRouter([
   {
@@ -79,14 +83,14 @@ const router = createBrowserRouter([
       {
         element: <Protected />,
         children: [
-          { index: true, element: <Overview /> },
-          { path: 'calendar', element: <CalendarPage /> },
+          { index: true, element: <CalendarPage /> },
+          { path: 'calendar', element: <Moved to="/" /> },
           { path: 'posts', element: <Posts /> },
           { path: 'compose', element: <Compose key="new" /> },
           { path: 'compose/:postId', element: <Compose /> },
           { path: 'bulk', element: <Bulk /> },
           { path: 'queue', element: <Queue /> },
-          { path: 'published', element: <Published /> },
+          { path: 'published', element: <Moved to="/posts" add="status=published" /> },
           { path: 'drafts', element: <Drafts /> },
           { path: 'media', element: <Media /> },
           { path: 'analytics', element: <Analytics /> },

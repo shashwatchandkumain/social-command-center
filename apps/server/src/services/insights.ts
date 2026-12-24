@@ -19,7 +19,7 @@ export async function getOverview(app: App, userId: string): Promise<OverviewDto
   const firstWeek = weekStart.minus({ weeks: 11 });
   const firstMonth = monthStart.minus({ months: 11 });
 
-  const [[counts], [accounts], upcomingWeek, recentlyPublished, recentFailures, next, daily, monthly, byAccount] = await Promise.all([
+  const [[counts], [accounts], due, recentFailures, next, daily, monthly, byAccount] = await Promise.all([
     sql`
       select
         (count(*) filter (where status in ('scheduled', 'uploading', 'processing')))::int as scheduled,
@@ -34,11 +34,9 @@ export async function getOverview(app: App, userId: string): Promise<OverviewDto
       from scc.social_accounts where user_id = ${userId}`,
     selectTargets(
       app,
-      sql`t.user_id = ${userId} and coalesce(t.published_at, t.scheduled_at) >= ${now.startOf('day').toJSDate()}
-          and coalesce(t.published_at, t.scheduled_at) < ${now.startOf('day').plus({ days: 7 }).toJSDate()} and t.status not in ('cancelled', 'draft')`,
-      sql`order by coalesce(t.published_at, t.scheduled_at), a.platform desc, a.slot limit 200`,
+      sql`t.user_id = ${userId} and t.status = 'scheduled' and t.publish_method = 'manual' and t.platform_post_id is null and t.scheduled_at <= ${now.toJSDate()}`,
+      sql`order by t.scheduled_at desc, a.platform desc, a.slot limit 20`,
     ),
-    selectTargets(app, sql`t.user_id = ${userId} and t.status = 'published'`, sql`order by t.published_at desc limit 6`),
     selectTargets(app, sql`t.user_id = ${userId} and t.status = 'failed'`, sql`order by t.updated_at desc limit 5`),
     selectTargets(
       app,
@@ -69,8 +67,7 @@ export async function getOverview(app: App, userId: string): Promise<OverviewDto
   return {
     counts: { ...(counts as object), ...(accounts as object) } as OverviewDto['counts'],
     next: next[0] ?? null,
-    upcomingWeek,
-    recentlyPublished,
+    due,
     recentFailures,
     publishedByWeek: weeks,
     publishedByMonth: Array.from({ length: 12 }, (_, i) => {

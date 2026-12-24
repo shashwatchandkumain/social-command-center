@@ -37,6 +37,9 @@ const SECTIONS = [
 
 export default function Settings() {
   const { data: me } = useMe();
+  const { data: system } = useSystem();
+  /** These only matter when this app does the posting. */
+  const auto = system?.storage.configured ?? false;
   const { hash } = useLocation();
   const ready = Boolean(me);
   useEffect(() => {
@@ -48,7 +51,7 @@ export default function Settings() {
       <PageHeader title="Settings" sub="Changes are saved as you make them." />
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[180px_minmax(0,680px)]">
         <nav aria-label="Settings sections" className="sticky top-[76px] space-y-0.5 max-lg:hidden">
-          {SECTIONS.map(([id, label]) => (
+          {SECTIONS.filter(([id]) => auto || id !== 'youtube').map(([id, label]) => (
             <a key={id} href={`#${id}`} className={cn('block rounded-md px-2.5 py-1.5 text-[13px] text-muted hover:bg-hover hover:text-text', hash === `#${id}` && 'bg-hover text-text')}>
               {label}
             </a>
@@ -56,8 +59,8 @@ export default function Settings() {
         </nav>
         <div className="space-y-5">
           <Profile name={me.user.displayName} email={me.user.email} />
-          <Scheduling settings={me.settings} />
-          <YoutubeDefaults settings={me.settings} />
+          <Scheduling settings={me.settings} auto={auto} />
+          {auto && <YoutubeDefaults settings={me.settings} />}
           <Notifications settings={me.settings} />
           <Appearance />
           <System />
@@ -115,7 +118,7 @@ function Profile({ name, email }: { name: string; email: string }) {
   );
 }
 
-function Scheduling({ settings: s }: { settings: UserSettings }) {
+function Scheduling({ settings: s, auto }: { settings: UserSettings; auto: boolean }) {
   const save = useSaveSettings();
   const lead = [0, 15, 30, 60, 120, 360, 720, 1440];
   const reminders = [5, 10, 15, 30, 60, 120, 1440];
@@ -125,12 +128,12 @@ function Scheduling({ settings: s }: { settings: UserSettings }) {
     <Section id="scheduling" title="Time and scheduling">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Timezone" hint="Times are stored in UTC, so changing this moves nothing.">{(ids) => <TimezonePicker {...ids} value={s.timezone} onChange={(timezone) => save.mutate({ timezone })} />}</Field>
-        <Field label="Usual posting time" hint="Filled in when you create a post.">{(ids) => <Input {...ids} type="time" defaultValue={s.defaultTime} onBlur={(e) => e.target.value && e.target.value !== s.defaultTime && save.mutate({ defaultTime: e.target.value })} />}</Field>
-        <Field label="Upload YouTube videos" hint="Uploaded as Private first, then released by YouTube on time.">{(ids) => <Select {...ids} value={String(s.youtubeLeadMinutes)} onChange={(v) => save.mutate({ youtubeLeadMinutes: Number(v) })} options={options(lead, s.youtubeLeadMinutes)} />}</Field>
+        <Field label="Usual posting time" hint="Filled in when you plan a post.">{(ids) => <Input {...ids} type="time" defaultValue={s.defaultTime} onBlur={(e) => e.target.value && e.target.value !== s.defaultTime && save.mutate({ defaultTime: e.target.value })} />}</Field>
+        {auto && <Field label="Upload YouTube videos" hint="Uploaded as Private first, then released by YouTube on time.">{(ids) => <Select {...ids} value={String(s.youtubeLeadMinutes)} onChange={(v) => save.mutate({ youtubeLeadMinutes: Number(v) })} options={options(lead, s.youtubeLeadMinutes)} />}</Field>}
         <Field label="Remind me about upcoming posts">{(ids) => <Select {...ids} value={String(s.reminderMinutes)} onChange={(v) => save.mutate({ reminderMinutes: Number(v) })} options={options(reminders, s.reminderMinutes)} />}</Field>
-        <Field label="If the server was offline" hint="Older posts are marked as failed instead, so nothing goes out at a strange hour.">
+        {auto && <Field label="If the server was offline" hint="Older posts are marked as failed instead, so nothing goes out at a strange hour.">
           {(ids) => <Select {...ids} value={String(s.lateGraceHours)} onChange={(v) => save.mutate({ lateGraceHours: Number(v) })} options={[...new Set([1, 3, 6, 12, 24, 72, s.lateGraceHours])].sort((a, b) => a - b).map((h) => ({ value: String(h), label: `Publish up to ${h} ${h === 1 ? 'hour' : 'hours'} late` }))} />}
-        </Field>
+        </Field>}
         <div>
           <p className="mb-1.5 text-[13px] font-medium">Week starts on</p>
           <Segmented label="Week starts on" value={String(s.weekStartsOn) as '0' | '1'} onChange={(v) => save.mutate({ weekStartsOn: Number(v) as 0 | 1 })} options={[{ value: '1', label: 'Monday' }, { value: '0', label: 'Sunday' }]} />
@@ -230,14 +233,14 @@ function System() {
         <Skeleton className="h-48 w-full" />
       ) : (
         <ul className="divide-y">
-          <Row ok={s.worker.online} title="Publishing worker">
-            {s.worker.online ? 'Running. Posts go out even when this website is closed.' : s.worker.lastSeenAt ? `Last seen ${ago(s.worker.lastSeenAt)}. Scheduled posts wait until it is back.` : 'Has never run. Start the worker, or set WORKER_MODE=embedded on the API.'}
+          <Row ok={s.worker.online} title="Background worker">
+            {s.worker.online ? 'Running. Reminders, numbers and automatic posts work even when this website is closed.' : s.worker.lastSeenAt ? `Last seen ${ago(s.worker.lastSeenAt)}. Reminders and automatic posts wait until it is back.` : 'Has never run. Start the worker, or set WORKER_MODE=embedded on the API.'}
           </Row>
           <Row ok title="Database">
             Connected.
           </Row>
           <Row ok={s.storage.configured && !s.storage.problem} title="File storage" missing={s.storage.missing}>
-            {s.storage.problem ?? (s.storage.configured && `Connected. Files up to ${bytes(s.storage.maxUploadBytes)}.${s.storage.publicForInstagram ? '' : ' Instagram cannot reach this address, so Instagram posts will fail.'}`)}
+            {s.storage.problem ?? (!s.storage.configured ? 'Only needed to upload files and post automatically. Planning works without it.' : `Connected. Files up to ${bytes(s.storage.maxUploadBytes)}.${s.storage.publicForInstagram ? '' : ' Instagram cannot reach this address, so Instagram posts will fail.'}`)}
           </Row>
           <PlatformRow platform="youtube" status={s.youtube} />
           <PlatformRow platform="instagram" status={s.instagram} />
@@ -254,7 +257,7 @@ function System() {
 function PlatformRow({ platform, status }: { platform: 'youtube' | 'instagram'; status: SystemStatusDto['youtube'] }) {
   return (
     <Row ok={status.configured} title={<><PlatformIcon platform={platform} /> {PLATFORM_NAME[platform]} API</>} missing={status.missing}>
-      {status.configured && 'App credentials are set.'}
+      {status.configured ? 'App credentials are set.' : 'Needed to show your earlier posts and their numbers.'}
       <span className="mt-2 flex items-center gap-2 text-xs">
         <span className="text-faint">Redirect URI</span>
         <code className="min-w-0 truncate rounded bg-hover px-1.5 py-0.5 font-mono text-2xs">{status.redirectUri}</code>

@@ -7,6 +7,7 @@ import { randomToken, sha256, sha256Base64Url } from '../lib/crypto.ts';
 import { AppError, conflict, invalid, notFound } from '../lib/errors.ts';
 import { PublishError, type ProfileInfo } from '../platforms/types.ts';
 import { notify, writeLog } from './activity.ts';
+import { dropHeld } from './imports.ts';
 import { readTokens, storeTokens, tokenSource } from './tokens.ts';
 
 export interface AccountRow {
@@ -19,9 +20,10 @@ export interface AccountRow {
   statusReason: string | null;
   platformAccountId: string | null;
   metadata: Record<string, unknown>;
+  historyReadAt: Date | null;
 }
 
-export async function listAccounts(sql: Db, userId: string): Promise<AccountDto[]> {
+export async function listAccounts(sql: Db, userId: string, now: Date): Promise<AccountDto[]> {
   const rows = await sql`
     select a.id, a.platform, a.slot, a.label, a.status, a.status_reason, a.name, a.username, a.avatar_url, a.profile_url,
            a.account_type, a.followers_count, a.connected_at, a.last_synced_at, a.analytics_note,
@@ -29,7 +31,7 @@ export async function listAccounts(sql: Db, userId: string): Promise<AccountDto[
            case when a.platform = 'instagram' then t.access_expires_at end as token_expires_at,
            count(p.id) filter (where p.status in ('scheduled', 'uploading', 'processing'))::int as scheduled_count,
            count(p.id) filter (where p.status = 'published')::int as published_count,
-           min(p.scheduled_at) filter (where p.status in ('scheduled', 'uploading', 'processing')) as next_scheduled_at
+           min(p.scheduled_at) filter (where p.status in ('scheduled', 'uploading', 'processing') and p.scheduled_at > ${now}) as next_scheduled_at
     from scc.social_accounts a
     left join scc.oauth_tokens t on t.account_id = a.id
     left join scc.post_targets p on p.account_id = a.id
@@ -41,7 +43,7 @@ export async function listAccounts(sql: Db, userId: string): Promise<AccountDto[
 
 export async function getAccount(sql: Db, userId: string, id: string): Promise<AccountRow> {
   const [row] = await sql`
-    select id, user_id, platform, slot, label, status, status_reason, platform_account_id, metadata
+    select id, user_id, platform, slot, label, status, status_reason, platform_account_id, metadata, history_read_at
     from scc.social_accounts where id = ${id} and user_id = ${userId}`;
   if (!row) throw notFound('Account');
   return row as unknown as AccountRow;
@@ -180,7 +182,9 @@ export async function disconnect(app: App, userId: string, id: string): Promise<
   return app.sql.begin(async (sql) => {
     await sql`delete from scc.oauth_tokens where account_id = ${id}`;
     await cancelJobs(sql, { accountId: id });
-    await sql`update scc.social_accounts set status = 'disconnected', status_reason = null, analytics_note = null where id = ${id}`;
+    // Without the connection nothing says whether these are still going to happen.
+    await dropHeld(sql, account, [], app.now());
+    await sql`update scc.social_accounts set status = 'disconnected', status_reason = null, analytics_note = null, history_read_at = null where id = ${id}`;
     await writeLog(sql, { userId, accountId: id, event: 'account_disconnected', message: `${account.label} disconnected.` });
     const [pending] = await sql`select count(*)::int as n from scc.post_targets where account_id = ${id} and status = 'scheduled' and publish_method = 'auto'`;
     return { affected: pending!.n as number };

@@ -4,8 +4,10 @@ import {
   instagramMetadataSchema,
   parsePlatformUrl,
   PLATFORM_NAME,
+  postKey,
   youtubeMetadataSchema,
   type BulkInput,
+  type MarkPosted,
   type PostDto,
   type PostInput,
   type RuleTarget,
@@ -13,14 +15,16 @@ import {
   type UserSettings,
 } from '@scc/shared';
 import type { App } from '../context.ts';
+import { platformClient } from '../context.ts';
 import type { Db } from '../db.ts';
-import { cancelJobs, schedulePublish } from '../jobs/queue.ts';
+import { cancelJobs, schedulePublish, scheduleSync } from '../jobs/queue.ts';
 import { AppError, conflict, invalid, notFound } from '../lib/errors.ts';
 import { CONTAINER_LIFETIME } from '../platforms/instagram.ts';
 import { PublishError } from '../platforms/types.ts';
 import { writeLog } from './activity.ts';
+import { absorbImported, importPosts, restorePlan } from './imports.ts';
 import { findMedia, getMedia, type MediaRow } from './media.ts';
-import { lockTarget, selectTargets, targetColumns, type TargetRow } from './targets.ts';
+import { isHeld, lockTarget, selectTargets, targetColumns, type TargetRow } from './targets.ts';
 import { tokenSource } from './tokens.ts';
 import { getSettings } from './users.ts';
 
@@ -28,9 +32,10 @@ const MINUTE = 60_000;
 /** Instagram needs time to process media, so it is handed over early and published on the minute. */
 const INSTAGRAM_LEAD = 15 * MINUTE;
 
-/** A target the user may still change. A failed post that exists on the platform is not one. */
+/** A target the user may still change. One that already exists on the platform, waiting or failed, is not. */
 const isEditable = (t: Pick<TargetRow, 'status' | 'platformPostId'>) =>
-  EDITABLE_STATUSES.includes(t.status) && !(t.status === 'failed' && t.platformPostId);
+  EDITABLE_STATUSES.includes(t.status) && !(['failed', 'scheduled'].includes(t.status) && t.platformPostId);
+const IN_STUDIO = 'This video is scheduled in YouTube Studio. You can move it here, but change or remove it there.';
 
 /** When the worker should start, which may be ahead of the moment the post goes live. */
 function startTime(
@@ -128,7 +133,8 @@ async function writePost(app: App, sql: Db, userId: string, input: PostInput, po
     if (!drafting) {
       if (input.action === 'publish_now') scheduledAt = now;
       if (!scheduledAt) throw invalid('time_missing', `Choose a date and time for ${account.label}.`, { accountId: account.id });
-      assertFuture(scheduledAt, now);
+      // The text of an overdue plan can still be corrected.
+      if (t.publishMethod === 'auto' || current?.status !== 'scheduled' || current.scheduledAt?.getTime() !== scheduledAt.getTime()) assertFuture(scheduledAt, now);
       if (t.publishMethod === 'auto') {
         assertCanPublish(account, input.action === 'publish_now');
         const issues = checkTarget(asRule(t), file, t.coverAssetId ? media.get(t.coverAssetId)! : null).filter((i) => i.severity === 'error');
@@ -264,8 +270,9 @@ async function lockIdleJob(sql: Db, t: TargetRow): Promise<void> {
 /** Tells YouTube about a new release time, or withdraws it. */
 async function changeYoutubeRelease(app: App, sql: Db, t: TargetRow, at: Date | null): Promise<void> {
   const account = await accountOf(sql, t);
+  platformClient(app, 'youtube'); // Says which setting is missing, if YouTube is not set up any more.
   try {
-    await app.youtube!.changeRelease(tokenSource(app, account), t.publishState.videoId!, at);
+    await app.youtube!.changeRelease(tokenSource(app, account), t.publishState.videoId ?? t.platformPostId!, at);
   } catch (err) {
     if (err instanceof PublishError) throw new AppError(502, err.code, `YouTube did not accept the change. ${err.message}`);
     throw err;
@@ -294,6 +301,10 @@ export async function rescheduleTarget(app: App, userId: string, id: string, at:
           platform_post_id = null, error_code = null, error_message = null, retryable = false, warnings = '{}', reminded_at = null
         where id = ${id}`;
       await schedulePublish(sql, userId, id, startTime(t, at, await getSettings(sql, userId), now));
+    } else if (isHeld(t)) {
+      await changeYoutubeRelease(app, sql, t, at);
+      await sql`update scc.post_targets set scheduled_at = ${at} where id = ${id}`;
+      await scheduleSync(sql, userId, t.accountId, new Date(at.getTime() + 3 * MINUTE));
     } else if (heldByYoutube(t, now)) {
       await lockIdleJob(sql, t);
       await changeYoutubeRelease(app, sql, t, at);
@@ -326,6 +337,7 @@ export async function cancelTarget(app: App, userId: string, id: string): Promis
     const now = app.now();
     const t = await lockTarget(sql, userId, id);
     let note: string | null = null;
+    if (isHeld(t)) throw conflict('in_studio', IN_STUDIO);
     if (t.status === 'scheduled') await lockIdleJob(sql, t);
     else if (heldByYoutube(t, now)) {
       await lockIdleJob(sql, t);
@@ -385,29 +397,60 @@ export async function publishTargetNow(app: App, userId: string, id: string): Pr
   });
 }
 
-/** For posts made by hand. Records the user's link; it is shown as "marked by you", not as confirmed by the platform. */
-export async function markPosted(app: App, userId: string, id: string, rawUrl: string): Promise<void> {
+/**
+ * For posts made by hand. The user's word is enough to tick one off; it is shown as "marked by you", not as
+ * confirmed by the platform. A link, or a post already found there, ties it to the real one and its numbers.
+ */
+export async function markPosted(app: App, userId: string, id: string, input: MarkPosted): Promise<void> {
   await app.sql.begin(async (sql) => {
+    const now = app.now();
     const t = await lockTarget(sql, userId, id);
-    if (t.status === 'published') throw conflict('already_published', 'This post is already marked as published.');
+    const wordOnly = t.status === 'published' && !t.platformPostId && !t.publishedUrl;
+    if (t.status === 'published' && !(wordOnly && (input.url || input.matchId))) throw conflict('already_published', 'This post is already marked as published.');
+    if (isHeld(t)) throw conflict('in_studio', 'YouTube publishes this video by itself at the planned time.');
     if (t.status === 'uploading' || t.status === 'processing') throw conflict('busy', 'This post is being published automatically right now.');
-    const link = parsePlatformUrl(t.platform, rawUrl);
-    if (!link) throw invalid('bad_url', `Paste the full ${PLATFORM_NAME[t.platform]} link to the post itself.`);
+    const link = input.url ? parsePlatformUrl(t.platform, input.url) : null;
+    if (input.url && !link) throw invalid('bad_url', `Paste the full ${PLATFORM_NAME[t.platform]} link to the post itself.`);
+    const key = input.url ? postKey(t.platform, input.url) : null;
+
+    const [real] = await sql`
+      select t.id, t.title, t.caption, t.platform_post_id, t.published_url, t.platform_thumbnail_url, t.published_at
+      from scc.post_targets t join scc.posts p on p.id = t.post_id
+      where t.user_id = ${userId} and t.account_id = ${t.accountId} and p.source = 'imported' and t.status = 'published'
+        and (t.id = ${input.matchId ?? null} or t.platform_post_id = ${key} or position('/' || ${key}::text in t.published_url) > 0)
+      limit 1`;
+    if (input.matchId && !real) throw notFound('Post');
+
     await cancelJobs(sql, { targetId: id });
-    if (link.postId) await absorbImported(sql, t.accountId, link.postId, id);
+    if (real) await absorbImported(sql, t.accountId, real.platformPostId, id);
+    // The plan is the best guess at when it went out, unless the platform says otherwise.
+    const at = real?.publishedAt ?? (t.scheduledAt && t.scheduledAt < now ? t.scheduledAt : now);
+    const plan = t.publishMethod === 'manual' ? JSON.stringify(t.plan ?? { title: t.title, caption: t.caption, scheduledAt: t.scheduledAt }) : null;
     await sql`
-      update scc.post_targets set status = 'published', published_via = 'manual', published_at = ${app.now()}, published_url = ${link.url},
-        platform_post_id = ${link.postId}, error_code = null, error_message = null, retryable = false, publish_state = '{}', progress = null
+      update scc.post_targets set status = 'published', published_via = ${real ? 'imported' : 'manual'}, published_at = ${at},
+        title = ${real?.title ?? t.title}, caption = ${real?.caption ?? t.caption}, platform_thumbnail_url = ${real?.platformThumbnailUrl ?? null},
+        published_url = ${real?.publishedUrl ?? link?.url ?? null}, platform_post_id = ${real?.platformPostId ?? link?.postId ?? null}, plan = ${plan}::text::jsonb,
+        error_code = null, error_message = null, retryable = false, publish_state = '{}', progress = null
       where id = ${id}`;
-    await writeLog(sql, { userId, targetId: id, accountId: t.accountId, event: 'marked_posted', message: 'Marked as posted by hand.' });
+    await writeLog(sql, { userId, targetId: id, accountId: t.accountId, event: 'marked_posted', message: 'Marked as posted by you.' });
+    // If the account is connected, its next sync finds the real post and brings the numbers.
+    if (!real && (await accountOf(sql, t)).status !== 'disconnected') await scheduleSync(sql, userId, t.accountId, now);
   });
 }
 
-/** History sync may have imported a post before this app learned its id. Keep ours, drop the copy. */
-export async function absorbImported(sql: Db, accountId: string, platformPostId: string, keepId: string): Promise<void> {
-  await sql`
-    delete from scc.posts p using scc.post_targets t
-    where t.post_id = p.id and p.source = 'imported' and t.account_id = ${accountId} and t.platform_post_id = ${platformPostId} and t.id <> ${keepId}`;
+/** Undoes a tick or a wrong match: the plan returns to the calendar, and the real post stands on its own. */
+export async function reopenPlan(app: App, userId: string, id: string): Promise<void> {
+  await app.sql.begin(async (sql) => {
+    const t = await lockTarget(sql, userId, id);
+    if (!t.plan || t.publishMethod !== 'manual' || !(t.status === 'published' || isHeld(t))) throw conflict('not_ticked', 'Only a plan that was ticked off can be put back.');
+    await restorePlan(sql, userId, id, app.now());
+    if (t.platformPostId) {
+      const real = { platformPostId: t.platformPostId, title: t.title, caption: t.caption, url: t.publishedUrl, thumbnailUrl: t.platformThumbnailUrl, metrics: {} };
+      const added = await importPosts(sql, { id: t.accountId, userId, platform: t.platform }, [{ ...real, publishedAt: t.publishedAt ?? t.scheduledAt!, scheduled: isHeld(t) }]);
+      await sql`update scc.analytics_snapshots set target_id = ${added.get(t.platformPostId)!} where target_id = ${id}`;
+    }
+    await writeLog(sql, { userId, targetId: id, accountId: t.accountId, event: 'plan_reopened', message: 'Put back on the calendar as planned.' });
+  });
 }
 
 export async function deleteTarget(app: App, userId: string, id: string): Promise<{ note: string | null }> {
@@ -420,6 +463,7 @@ export async function deleteTarget(app: App, userId: string, id: string): Promis
   await app.sql.begin(async (sql) => {
     const locked = await lockTarget(sql, userId, id);
     await lockIdleJob(sql, locked);
+    if (isHeld(locked)) throw conflict('in_studio', IN_STUDIO);
     if (!EDITABLE_STATUSES.includes(locked.status)) throw conflict('busy', 'This post just started publishing. Try again in a minute.');
     await sql`delete from scc.post_targets where id = ${id}`;
     await sql`delete from scc.posts p where p.id = ${locked.postId} and not exists (select 1 from scc.post_targets t where t.post_id = p.id)`;
@@ -445,7 +489,7 @@ export async function reorderQueue(app: App, userId: string, accountId: string, 
   await app.sql.begin(async (sql) => {
     const rows = (await sql`
       select ${targetColumns(sql)} from scc.post_targets t
-      where t.user_id = ${userId} and t.account_id = ${accountId} and t.id = any(${orderedIds}::uuid[]) and t.status = 'scheduled'
+      where t.user_id = ${userId} and t.account_id = ${accountId} and t.id = any(${orderedIds}::uuid[]) and t.status = 'scheduled' and t.platform_post_id is null
       order by t.id for update`) as unknown as TargetRow[];
     if (rows.length !== new Set(orderedIds).size) throw conflict('queue_changed', 'The queue has changed. Refresh and try again.');
     const slots = rows.map((r) => r.scheduledAt!).sort((a, b) => a.getTime() - b.getTime());

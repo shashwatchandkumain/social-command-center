@@ -95,7 +95,7 @@ export const useTargetLogs = (id: string | null, version: string | undefined) =>
 
 export const useAccounts = () => useQuery({ queryKey: ['accounts'], queryFn: () => api.get<AccountDto[]>('/accounts'), refetchInterval: 60_000 });
 export const useOverview = () =>
-  useQuery({ queryKey: ['overview'], queryFn: () => api.get<OverviewDto>('/overview'), refetchInterval: (q) => pace(q.state.data?.upcomingWeek) });
+  useQuery({ queryKey: ['overview'], queryFn: () => api.get<OverviewDto>('/overview'), refetchInterval: (q) => pace(q.state.data?.next ? [q.state.data.next] : []) });
 export const useDrafts = () => useQuery({ queryKey: ['drafts'], queryFn: () => api.get<PostDto[]>('/posts/drafts') });
 export const usePost = (id: string | null) =>
   useQuery({ queryKey: ['post', id], queryFn: () => api.get<PostDto>(`/posts/${id}`), enabled: id !== null, staleTime: 0, gcTime: 0, refetchOnWindowFocus: false });

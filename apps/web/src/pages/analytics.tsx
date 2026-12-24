@@ -5,14 +5,12 @@ import { AccountAvatar } from '@/components/platform.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { Segmented } from '@/components/ui/fields.tsx';
 import { Card, LoadError, PageHeader, Skeleton } from '@/components/ui/misc.tsx';
+import { useRefresh } from '@/features/accounts/actions.tsx';
 import { Trends } from '@/features/results/trends.tsx';
 import { Videos } from '@/features/results/videos.tsx';
-import { api } from '@/lib/api.ts';
 import { cn } from '@/lib/cn.ts';
 import { ago } from '@/lib/format.ts';
-import { queryClient, useAccounts, useAction } from '@/lib/queries.ts';
-
-const NUMBERS = ['results', 'post-results', 'analytics', 'targets', 'target', 'accounts'];
+import { useAccounts } from '@/lib/queries.ts';
 
 export default function Analytics() {
   const [params, setParams] = useSearchParams();
@@ -29,19 +27,7 @@ export default function Analytics() {
       },
       { replace: true },
     );
-  const sync = useAction(
-    async () => {
-      const connected = (accounts ?? []).filter((a) => a.status === 'connected' && (!account || a.id === account.id));
-      await Promise.all(connected.map((a) => api.post(`/accounts/${a.id}/sync`)));
-      return connected.length;
-    },
-    {
-      success: (n) => (n ? 'Fetching the latest numbers. This takes a minute.' : 'Connect an account first.'),
-      onSuccess: () => {
-        for (const wait of [6_000, 20_000, 60_000]) setTimeout(() => NUMBERS.forEach((key) => void queryClient.invalidateQueries({ queryKey: [key] })), wait);
-      },
-    },
-  );
+  const sync = useRefresh(account ? [account] : accounts);
   const last = (account ? [account] : (accounts ?? [])).map((a) => a.lastSyncedAt).filter((v) => v !== null).sort().at(-1);
 
   return (

@@ -1,34 +1,28 @@
-import type { AccountDto, TargetDto } from '@scc/shared';
+import type { TargetDto } from '@scc/shared';
 import FullCalendar, { useCalendarController, type EventInput } from '@fullcalendar/react';
 import dayGrid from '@fullcalendar/react/daygrid';
 import interaction from '@fullcalendar/react/interaction';
 import list from '@fullcalendar/react/list';
 import '@fullcalendar/react/skeleton.css';
 import timeGrid from '@fullcalendar/react/timegrid';
-import { CalendarDays, ChevronLeft, ChevronRight, CircleCheck, Clock } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, CircleCheck, Clock, Eye } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { PlatformIcon } from '@/components/platform.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { Segmented } from '@/components/ui/fields.tsx';
+import { PlanButton, usePlan } from '@/features/plan/open.tsx';
 import { usePostDialog } from '@/features/posts/actions.tsx';
 import { useOpenPost } from '@/features/posts/sheet-link.ts';
 import { can, describeStatus, momentOf } from '@/features/posts/status.tsx';
-import { Picture } from '@/features/posts/thumb.tsx';
+import { Picture, PostThumb } from '@/features/posts/thumb.tsx';
+import { MiniStats } from '@/features/results/parts.tsx';
 import { api, messageOf } from '@/lib/api.ts';
 import { cn } from '@/lib/cn.ts';
-import { useDates } from '@/lib/format.ts';
+import { compact, useDates } from '@/lib/format.ts';
 import { refreshSchedule, useSettings, useTargets } from '@/lib/queries.ts';
-
-export const STATUS_GROUPS = {
-  scheduled: ['scheduled', 'uploading', 'processing'],
-  published: ['published'],
-  draft: ['draft'],
-  failed: ['failed'],
-  cancelled: ['cancelled'],
-} as const;
-export type StatusGroup = keyof typeof STATUS_GROUPS;
+import { STATUS_GROUPS, type StatusGroup } from './status-groups.ts';
 
 const VIEWS = { month: 'dayGridMonth', week: 'timeGridWeek', day: 'timeGridDay', agenda: 'agenda' } as const;
 type View = keyof typeof VIEWS;
@@ -46,12 +40,12 @@ function useNarrow(): boolean {
   return narrow;
 }
 
-export function CalendarView({ accounts, visible, groups, filters }: { accounts: AccountDto[]; visible: string[]; groups: StatusGroup[]; filters?: ReactNode }) {
+export function CalendarView({ visible, groups, filters }: { visible: string[]; groups: StatusGroup[]; filters?: ReactNode }) {
   const [params, setParams] = useSearchParams();
   const narrow = useNarrow();
   const dates = useDates();
   const settings = useSettings();
-  const navigate = useNavigate();
+  const plan = usePlan((s) => s.open);
   const openPost = useOpenPost();
   const openDialog = usePostDialog((s) => s.open);
   const controller = useCalendarController();
@@ -126,14 +120,13 @@ export function CalendarView({ accounts, visible, groups, filters }: { accounts:
   function pick(date: Date, allDay: boolean) {
     const { date: day, time } = dates.parts(date.toISOString());
     const past = allDay ? day < dates.today() : date.getTime() < Date.now();
-    // The past cannot be scheduled, but it is worth a closer look. On phones a busy day opens too, as its posts are too small to tap.
+    // The past cannot be planned, but it is worth a closer look. On phones a busy day opens too, as its posts are too small to tap.
     if (past || (narrow && allDay && counts.has(day))) {
       controller.gotoDate(day);
       controller.changeView(VIEWS.day);
       return;
     }
-    const account = visible.length === 1 ? `&accounts=${visible[0]}` : '';
-    void navigate(`/compose?date=${day}${allDay ? '' : `&time=${time}`}${account}`);
+    plan({ date: day, ...(allDay ? {} : { time }), ...(visible.length === 1 ? { accounts: visible } : {}) });
   }
 
   // Every week is tall enough for two posts and a "more" link.
@@ -277,9 +270,7 @@ export function CalendarView({ accounts, visible, groups, filters }: { accounts:
             <span className="flex flex-col items-center gap-3 text-[13px] text-muted">
               <CalendarDays className="size-5 text-faint" />
               No posts in these two weeks.
-              <Button size="sm" onClick={() => void navigate('/compose')}>
-                Schedule a post
-              </Button>
+              <PlanButton size="sm" />
             </span>
           )}
           eventContent={({ event, view: v }) => {
@@ -290,7 +281,7 @@ export function CalendarView({ accounts, visible, groups, filters }: { accounts:
           }}
         />
       </div>
-      <Key accounts={accounts.filter((a) => visible.includes(a.id))} />
+      <Hints />
     </div>
   );
 }
@@ -309,8 +300,8 @@ function DayTop({ day, today, other, count, narrow }: { day: string; today: bool
             </span>
           )}
           {count.planned > 0 && (
-            <span className="flex items-center gap-0.5" title={`${count.planned} scheduled`}>
-              <Clock aria-label="Scheduled" className="text-info" />
+            <span className="flex items-center gap-0.5" title={`${count.planned} planned`}>
+              <Clock aria-label="Planned" className="text-info" />
               {count.planned}
             </span>
           )}
@@ -326,6 +317,7 @@ function Entry({ target: t, tall, narrow }: { target: TargetDto; tall: boolean; 
   const dates = useDates();
   const status = describeStatus(t);
   const at = momentOf(t)!;
+  const views = t.metrics?.views ?? null;
   if (narrow && !tall)
     return (
       <span className={cn('flex h-5 items-center justify-center gap-0.5 rounded-[5px] border-l-2 [&_svg]:size-3', TINT[t.platform])} title={t.title}>
@@ -334,21 +326,28 @@ function Entry({ target: t, tall, narrow }: { target: TargetDto; tall: boolean; 
     );
   return (
     <span
-      title={`${t.title}\n${t.accountLabel}, ${dates.time(at)}, ${status.label}`}
+      title={`${t.title}\n${t.accountLabel}, ${dates.time(at)}, ${status.label}${views === null ? '' : `, ${views.toLocaleString('en-IN')} views`}`}
       className={cn(
         '@container flex h-full min-w-0 items-start overflow-clip rounded-md border-l-[3px] p-1 text-left transition-[filter] group-hover/event:brightness-110',
         TINT[t.platform],
         ['draft', 'cancelled'].includes(t.status) && 'opacity-70',
       )}
     >
-      <span className="mr-1.5 size-[30px] shrink-0 overflow-hidden rounded-[4px] bg-hover max-lg:hidden @max-[104px]:hidden">
-        <Picture url={t.thumbnailUrl} kind={t.mediaKind} />
-      </span>
+      {(t.thumbnailUrl || t.mediaKind) && (
+        <span className="mr-1.5 size-[30px] shrink-0 overflow-hidden rounded-[4px] bg-hover max-lg:hidden @max-[104px]:hidden">
+          <Picture url={t.thumbnailUrl} kind={t.mediaKind} />
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1 text-2xs leading-[15px] text-muted tnum">
           <PlatformIcon platform={t.platform} slot={t.accountSlot} className="size-3" />
           <span className="truncate @max-[72px]:hidden">{dates.time(at)}</span>
-          <span className={cn('ml-auto [&_svg]:size-3 @max-[36px]:hidden', status.tone)} aria-label={status.label}>{status.icon}</span>
+          {views !== null && (
+            <span className="ml-auto flex items-center gap-0.5 @max-[112px]:hidden">
+              <Eye className="size-3 text-faint" aria-label="Views" /> {compact(views)}
+            </span>
+          )}
+          <span className={cn('ml-auto [&_svg]:size-3 @max-[36px]:hidden', views !== null && '@min-[112px]:hidden', status.tone)} aria-label={status.label}>{status.icon}</span>
         </span>
         <span className={cn('block truncate text-xs leading-[15px] @max-[36px]:hidden', t.status === 'cancelled' && 'line-through')}>{t.title}</span>
         {tall && <span className="block truncate text-2xs leading-[14px] text-faint @max-[72px]:hidden">{t.accountLabel}</span>}
@@ -363,15 +362,14 @@ function AgendaEntry({ target: t }: { target: TargetDto }) {
   return (
     <span className="flex w-full items-center gap-3 px-4 py-2.5 text-left">
       <span className="w-[68px] shrink-0 text-[13px] text-muted tnum">{dates.time(momentOf(t)!)}</span>
-      <span className="h-10 w-16 shrink-0 overflow-hidden rounded-md border bg-raised">
-        <Picture url={t.thumbnailUrl} kind={t.mediaKind} />
-      </span>
+      <PostThumb target={t} showPlatform={false} className={cn('h-10 w-16', !t.thumbnailUrl && !t.mediaKind && 'max-sm:hidden')} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] font-medium">{t.title}</span>
         <span className="mt-0.5 flex items-center gap-1.5 text-xs text-faint">
           <PlatformIcon platform={t.platform} slot={t.accountSlot} className="size-3.5" />
           <span className="truncate">{t.accountLabel}</span>
         </span>
+        <MiniStats target={t} />
       </span>
       <span className={cn('flex items-center gap-1.5 text-xs font-medium [&_svg]:size-3.5', status.tone)}>
         {status.icon}
@@ -381,16 +379,11 @@ function AgendaEntry({ target: t }: { target: TargetDto }) {
   );
 }
 
-function Key({ accounts }: { accounts: AccountDto[] }) {
+function Hints() {
   return (
-    <p className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-faint">
-      {accounts.map((a) => (
-        <span key={a.id} className="flex items-center gap-1.5">
-          <PlatformIcon platform={a.platform} slot={a.slot} className="size-3.5" />
-          {a.label}
-        </span>
-      ))}
-      <span className="max-md:hidden">Click a day to schedule. Drag a post to move it.</span>
+    <p className="mt-2.5 text-xs leading-relaxed text-faint">
+      <span className="max-md:hidden">Click a day to plan a post. Drag one to move it. </span>
+      Videos scheduled in YouTube Studio show up by themselves. Instagram does not share what you schedule in its own app, so plan that here.
     </p>
   );
 }

@@ -9,6 +9,7 @@ import { Field, Input } from '@/components/ui/fields.tsx';
 import { Card, LoadError, Notice, PageHeader, Skeleton } from '@/components/ui/misc.tsx';
 import { Confirm, Dialog, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/overlays.tsx';
 import { useCheck, useConnect, useDisconnect, useRemoveSlot, useRename, useSync } from '@/features/accounts/actions.tsx';
+import { PlanButton } from '@/features/plan/open.tsx';
 import { api } from '@/lib/api.ts';
 import { ago, compact, plural, useDates } from '@/lib/format.ts';
 import { useAccounts, useAction, useSystem } from '@/lib/queries.ts';
@@ -63,7 +64,7 @@ function NotConfigured({ platform, system }: { platform: Platform; system: Syste
         </Button>
       }
     >
-      {PLATFORM_NAME[platform]} connections are off until {plural(system[platform].missing.length, 'server setting')} {system[platform].missing.length === 1 ? 'is' : 'are'} added. You can still plan posts and get reminders.
+      {PLATFORM_NAME[platform]} connections are off until {plural(system[platform].missing.length, 'server setting')} {system[platform].missing.length === 1 ? 'is' : 'are'} added. You can still plan posts for these accounts. Connecting adds your earlier posts and their numbers.
     </Notice>
   );
 }
@@ -156,7 +157,7 @@ function AccountCard({ account: a, ready }: { account: AccountDto; ready: boolea
 
       <dl className="mt-auto grid grid-cols-3 border-t text-[13px] [&>div]:px-4 [&>div]:py-3 [&>div+div]:border-l">
         <div>
-          <dt className="text-xs text-faint">Scheduled</dt>
+          <dt className="text-xs text-faint">Planned</dt>
           <dd className="mt-0.5 text-lg leading-6 font-semibold">{a.scheduledCount}</dd>
         </div>
         <div>
@@ -164,7 +165,7 @@ function AccountCard({ account: a, ready }: { account: AccountDto; ready: boolea
           <dd className="mt-0.5 text-lg leading-6 font-semibold">{a.publishedCount}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs text-faint">Next upload</dt>
+          <dt className="text-xs text-faint">Next post</dt>
           <dd className="mt-0.5 truncate leading-6 tnum">{a.nextScheduledAt ? `${dates.day(a.nextScheduledAt)}, ${dates.time(a.nextScheduledAt)}` : <span className="text-faint">None</span>}</dd>
         </div>
       </dl>
@@ -174,11 +175,7 @@ function AccountCard({ account: a, ready }: { account: AccountDto; ready: boolea
             <Plug /> {off && !known ? 'Connect account' : 'Reconnect'}
           </Button>
         ) : (
-          <Button size="sm" asChild>
-            <Link to={`/compose?accounts=${a.id}`}>
-              <Plus /> Create post
-            </Link>
-          </Button>
+          <PlanButton size="sm" request={{ accounts: [a.id] }} />
         )}
         <Button size="sm" variant="ghost" asChild>
           <Link to={`/channels/${a.id}`}>View posts</Link>
@@ -194,7 +191,7 @@ function AccountCard({ account: a, ready }: { account: AccountDto; ready: boolea
         body={
           <>
             The saved access is deleted and {PLATFORM_NAME[a.platform]} is told to revoke it. History and drafts stay here.
-            {a.scheduledCount > 0 && ` ${plural(a.scheduledCount, 'scheduled post')} on this account will fail unless you reconnect in time.`}
+            {a.scheduledCount > 0 && ' Posts set to go out automatically will fail unless you reconnect in time. Your own plans stay as they are.'}
           </>
         }
         action="Disconnect"

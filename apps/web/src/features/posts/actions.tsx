@@ -1,6 +1,6 @@
-import type { PostDto, TargetDto } from '@scc/shared';
+import type { MarkPosted, PostDto, TargetDto } from '@scc/shared';
 import { moveToDate, PLATFORM_NAME, zonedToUtcIso } from '@scc/shared';
-import { Ban, CalendarClock, CircleCheck, Copy, CopyPlus, Ellipsis, ExternalLink, Eye, Pencil, RotateCcw, Send, Trash2 } from 'lucide-react';
+import { Ban, CalendarClock, CircleCheck, Copy, CopyPlus, Ellipsis, ExternalLink, Eye, Link2, Pencil, RotateCcw, Send, Trash2, Undo2 } from 'lucide-react';
 import { DateTime } from 'luxon';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -10,10 +10,13 @@ import { Button } from '@/components/ui/button.tsx';
 import { Field, Input } from '@/components/ui/fields.tsx';
 import { Confirm, Dialog, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/overlays.tsx';
 import { api } from '@/lib/api.ts';
+import { useEditPost, usePlan } from '@/features/plan/open.tsx';
+import { cn } from '@/lib/cn.ts';
 import { useDates } from '@/lib/format.ts';
-import { useAction } from '@/lib/queries.ts';
+import { queryClient, useAction, useTargets } from '@/lib/queries.ts';
 import { useOpenPost } from './sheet-link.ts';
 import { can } from './status.tsx';
+import { PostThumb } from './thumb.tsx';
 
 type Kind = 'reschedule' | 'cancel' | 'delete' | 'publish' | 'posted';
 interface DialogState {
@@ -31,6 +34,14 @@ export const usePostDialog = create<DialogState>((set) => ({
 }));
 
 export const useRetry = () => useAction((t: TargetDto) => api.post<TargetDto>(`/targets/${t.id}/retry`), { success: 'Trying again now.' });
+export const useReopen = () => useAction((t: TargetDto) => api.post<TargetDto>(`/targets/${t.id}/reopen`), { success: 'Back on the calendar as planned.' });
+/** Ticks a plan off. One tap is enough, so it offers a way back. */
+export function useMarkPosted() {
+  const reopen = useReopen();
+  return useAction(({ target, ...body }: { target: TargetDto } & MarkPosted) => api.post<TargetDto>(`/targets/${target.id}/mark-posted`, body), {
+    onSuccess: (_, { target }) => void toast.success('Marked as posted.', target.publishMethod === 'manual' && target.status === 'scheduled' ? { action: { label: 'Undo', onClick: () => reopen.mutate(target) } } : {}),
+  });
+}
 export function useDuplicate() {
   const navigate = useNavigate();
   return useAction((postId: string) => api.post<PostDto>(`/posts/${postId}/duplicate`), {
@@ -41,7 +52,7 @@ export function useDuplicate() {
 export const useReschedule = () => {
   const dates = useDates();
   return useAction(({ id, at }: { id: string; at: string }) => api.post<TargetDto>(`/targets/${id}/reschedule`, { scheduledAt: at }), {
-    success: (t) => (t.status === 'draft' ? `Draft moved to ${dates.full(t.scheduledAt!)}.` : `Scheduled for ${dates.full(t.scheduledAt!)}.`),
+    success: (t) => (t.status === 'draft' ? `Draft moved to ${dates.full(t.scheduledAt!)}.` : `Set for ${dates.full(t.scheduledAt!)}.`),
   });
 };
 export async function copyText(text: string, what: string): Promise<void> {
@@ -56,8 +67,10 @@ export async function copyText(text: string, what: string): Promise<void> {
 export function PostMenu({ target, showView = true, className }: { target: TargetDto; showView?: boolean; className?: string }) {
   const open = usePostDialog((s) => s.open);
   const view = useOpenPost();
-  const navigate = useNavigate();
+  const edit = useEditPost();
+  const plan = usePlan((s) => s.open);
   const retry = useRetry();
+  const reopen = useReopen();
   const duplicate = useDuplicate();
   return (
     <Menu>
@@ -73,7 +86,7 @@ export function PostMenu({ target, showView = true, className }: { target: Targe
           </MenuItem>
         )}
         {can.edit(target) && (
-          <MenuItem onSelect={() => void navigate(`/compose/${target.postId}?account=${target.accountId}`)}>
+          <MenuItem onSelect={() => edit(target)}>
             <Pencil /> Edit
           </MenuItem>
         )}
@@ -97,6 +110,16 @@ export function PostMenu({ target, showView = true, className }: { target: Targe
             <CircleCheck /> Mark as posted
           </MenuItem>
         )}
+        {can.addLink(target) && (
+          <MenuItem onSelect={() => open('posted', target)}>
+            <Link2 /> Add its link
+          </MenuItem>
+        )}
+        {can.reopen(target) && (
+          <MenuItem onSelect={() => reopen.mutate(target)}>
+            <Undo2 /> {target.platformPostId ? 'Not this post, separate' : 'Not posted, put back'}
+          </MenuItem>
+        )}
         {target.publishedUrl && (
           <MenuItem asChild>
             <a href={target.publishedUrl} target="_blank" rel="noreferrer">
@@ -107,7 +130,7 @@ export function PostMenu({ target, showView = true, className }: { target: Targe
         <MenuItem disabled={!target.caption} onSelect={() => void copyText(target.caption, 'Caption')}>
           <Copy /> Copy caption
         </MenuItem>
-        <MenuItem onSelect={() => duplicate.mutate(target.postId)}>
+        <MenuItem onSelect={() => (target.publishMethod === 'manual' ? plan({ title: target.title, notes: target.caption, accounts: [target.accountId] }) : duplicate.mutate(target.postId))}>
           <CopyPlus /> Duplicate
         </MenuItem>
         {(can.cancel(target) || can.delete(target)) && <MenuSeparator />}
@@ -130,11 +153,18 @@ export function PostDialogs() {
   const { kind, target, close } = usePostDialog();
   const view = useOpenPost();
   const cancel = useAction((t: TargetDto) => api.post<{ note: string | null }>(`/targets/${t.id}/cancel`), { success: (r) => r.note ?? 'Post cancelled.' });
-  const remove = useAction((t: TargetDto) => api.del<{ note: string | null }>(`/targets/${t.id}`), { success: (r) => r.note ?? 'Post deleted.' });
+  const remove = useAction((t: TargetDto) => api.del<{ note: string | null }>(`/targets/${t.id}`), {
+    success: (r) => r.note ?? 'Post deleted.',
+    onSuccess: (_, t) => {
+      view(null);
+      for (const key of ['target', 'logs']) queryClient.removeQueries({ queryKey: [key, t.id] });
+    },
+  });
   const publish = useAction((t: TargetDto) => api.post<TargetDto>(`/targets/${t.id}/publish-now`), { success: 'Publishing now. You can leave this page.' });
   if (!target) return null;
   const name = <b className="font-medium text-text">“{target.title}”</b>;
   const onOpenChange = (open: boolean) => !open && close();
+  const planned = target.publishMethod === 'manual';
   const uploaded = target.handedOff && target.platform === 'youtube';
   return (
     <>
@@ -165,16 +195,16 @@ export function PostDialogs() {
       <Confirm
         open={kind === 'delete'}
         onOpenChange={onOpenChange}
-        title={`Delete this post from ${target.accountLabel}?`}
+        title={planned ? `Take this off ${target.accountLabel}’s calendar?` : `Delete this post from ${target.accountLabel}?`}
         body={
           <>
-            {name} and its text are removed for this account. The file stays in your media library. This cannot be undone.
+            {name} and its text are removed for this account.{target.mediaAssetId && ' The file stays in your media library.'} This cannot be undone.
             {uploaded && ' The video is already on YouTube as Private and stays there until you delete it in YouTube Studio.'}
           </>
         }
         action="Delete"
         danger
-        onConfirm={() => remove.mutateAsync(target).then(() => view(null))}
+        onConfirm={() => remove.mutateAsync(target)}
       />
     </>
   );
@@ -244,30 +274,60 @@ export function DateTimeFields(props: { value: { date: string; time: string }; o
 
 function MarkPostedDialog({ target, open, onOpenChange }: { target: TargetDto; open: boolean; onOpenChange: (o: boolean) => void }) {
   const [url, setUrl] = useState('');
-  const mark = useAction((v: { id: string; url: string }) => api.post<TargetDto>(`/targets/${v.id}/mark-posted`, { url: v.url }), { success: 'Marked as posted.' });
-  const name = PLATFORM_NAME[target.platform];
+  const [matchId, setMatchId] = useState<string | null>(null);
+  const dates = useDates();
+  const mark = useMarkPosted();
+  const linking = target.status === 'published';
+  const { data } = useTargets({ accountId: [target.accountId], status: ['published'], sort: 'published_desc', limit: 20 }, open);
+  // Only posts found on the account that no plan has claimed yet.
+  const found = (data?.items ?? []).filter((t) => t.accountId === target.accountId && t.source === 'imported').slice(0, 4);
+  const answer = matchId ? { matchId } : url.trim() ? { url: url.trim() } : {};
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Mark as posted"
-      description={`Post it on ${target.accountLabel}, then paste the link so this post points to the real thing.`}
+      title={linking ? 'Which post was it?' : 'Mark as posted'}
+      description={`${target.title} on ${target.accountLabel}`}
       footer={
-        <Button variant="primary" type="submit" form="mark-posted" loading={mark.isPending} disabled={!url.trim()}>
-          Mark as posted
+        <Button variant="primary" type="submit" form="mark-posted" loading={mark.isPending} disabled={linking && !matchId && !url.trim()}>
+          {linking ? 'Save' : 'Mark as posted'}
         </Button>
       }
     >
       <form
         id="mark-posted"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          mark.mutate({ id: target.id, url: url.trim() }, { onSuccess: () => onOpenChange(false) });
+          mark.mutate({ target, ...answer }, { onSuccess: () => onOpenChange(false) });
         }}
       >
-        <Field label={`${name} link`} error={mark.error?.message}>
-          {(ids) => <Input {...ids} type="url" inputMode="url" autoComplete="off" placeholder={target.platform === 'youtube' ? 'https://www.youtube.com/watch?v=…' : 'https://www.instagram.com/reel/…'} value={url} onChange={(e) => setUrl(e.target.value)} />}
-        </Field>
+        {found.length > 0 && (
+          <fieldset>
+            <legend className="mb-1.5 text-[13px] font-medium">Choose the real post to see its numbers here</legend>
+            <ul className="divide-y overflow-hidden rounded-lg border">
+              {found.map((t) => (
+                <li key={t.id}>
+                  <button type="button" role="radio" aria-checked={matchId === t.id} onClick={() => setMatchId(matchId === t.id ? null : t.id)} className={cn('flex w-full items-center gap-3 px-3 py-2 text-left', matchId === t.id ? 'bg-hover' : 'hover:bg-hover/60')}>
+                    <PostThumb target={t} className="h-9 w-14" showPlatform={false} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px]">{t.title}</span>
+                      <span className="block text-xs text-faint">
+                        {dates.day(t.publishedAt!)}, {dates.time(t.publishedAt!)}
+                      </span>
+                    </span>
+                    {matchId === t.id && <CircleCheck className="size-4 shrink-0 text-good" />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+        )}
+        {!matchId && (
+          <Field label={found.length ? 'Or paste its link' : 'Link'} aside={linking ? undefined : 'Optional'} error={mark.error?.message}>
+            {(ids) => <Input {...ids} type="url" inputMode="url" autoComplete="off" placeholder={target.platform === 'youtube' ? 'https://www.youtube.com/watch?v=…' : 'https://www.instagram.com/reel/…'} value={url} onChange={(e) => setUrl(e.target.value)} />}
+          </Field>
+        )}
       </form>
     </Dialog>
   );

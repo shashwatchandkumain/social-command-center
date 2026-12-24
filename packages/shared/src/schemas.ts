@@ -73,7 +73,13 @@ export type BulkInput = z.infer<typeof bulkInputSchema>;
 
 export const rescheduleSchema = z.object({ scheduledAt: isoInstant });
 export const reorderSchema = z.object({ accountId: uuid, orderedIds: z.array(uuid).min(2).max(200) });
-export const markPostedSchema = z.object({ url: z.url().max(500) });
+/** With nothing filled in, it is simply the user's word that it is done. */
+export const markPostedSchema = z.object({
+  url: z.url().max(500).optional(),
+  /** A post already found on the platform, which turns out to be this one. */
+  matchId: uuid.optional(),
+});
+export type MarkPosted = z.infer<typeof markPostedSchema>;
 
 const csv = <T extends z.ZodType>(item: T) =>
   z.preprocess((v) => (typeof v === 'string' && v !== '' ? v.split(',') : undefined), z.array(item).optional());

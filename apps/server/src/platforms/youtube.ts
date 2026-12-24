@@ -2,6 +2,7 @@ import { isYoutubeShort, type Metrics, type YoutubeMetadata } from '@scc/shared'
 import { form, NetworkError, request, type HttpResult } from '../lib/http.ts';
 import type { Endpoints } from './endpoints.ts';
 import {
+  HISTORY_LIMIT,
   PublishError,
   type HistoryItem,
   type PlatformClient,
@@ -119,7 +120,18 @@ interface VideoResource {
     publishedAt?: string;
     thumbnails?: Record<string, { url: string }>;
   };
-  status?: { uploadStatus?: string; privacyStatus?: string; failureReason?: string; rejectionReason?: string; publishAt?: string };
+  status?: {
+    uploadStatus?: string;
+    privacyStatus?: string;
+    failureReason?: string;
+    rejectionReason?: string;
+    publishAt?: string;
+    embeddable?: boolean;
+    license?: string;
+    publicStatsViewable?: boolean;
+    selfDeclaredMadeForKids?: boolean;
+    containsSyntheticMedia?: boolean;
+  };
   statistics?: { viewCount?: string; likeCount?: string; commentCount?: string };
 }
 
@@ -441,21 +453,14 @@ export function createYoutube(cfg: { clientId: string; clientSecret: string; end
 
   /** `publishAt: null` withdraws the release and leaves the video private. */
   async function changeRelease(token: TokenSource, videoId: string, publishAt: Date | null): Promise<void> {
-    await api(
-      token,
-      `${at.youtubeApi}/videos?part=status`,
-      // An update clears whatever it leaves out, so embedding and stats are restated here.
-      json('PUT', {
-        id: videoId,
-        status: {
-          privacyStatus: 'private',
-          ...(publishAt ? { publishAt: publishAt.toISOString() } : {}),
-          embeddable: true,
-          publicStatsViewable: true,
-          license: 'youtube',
-        },
-      }),
-    );
+    const [video] = await videos(token, [videoId], 'status');
+    if (!video) throw new PublishError('video_missing', 'The video is no longer on YouTube.');
+    // Setting a time means making it private, which must never happen to a video people can already watch.
+    if (video.status?.privacyStatus !== 'private') throw new PublishError('already_live', 'The video is already live.');
+    // An update clears whatever it leaves out, so everything the user chose is sent back with it.
+    const { embeddable, license, publicStatsViewable, selfDeclaredMadeForKids, containsSyntheticMedia } = video.status;
+    const status = { privacyStatus: 'private', embeddable, license, publicStatsViewable, selfDeclaredMadeForKids, containsSyntheticMedia, publishAt: publishAt?.toISOString() };
+    await api(token, `${at.youtubeApi}/videos?part=status`, json('PUT', { id: videoId, status }));
   }
 
   const tokenSet = (body: unknown, fallbackRefresh: string | null): TokenSet => {
@@ -561,35 +566,51 @@ export function createYoutube(cfg: { clientId: string; clientSecret: string; end
       return verify(ctx, videoId);
     },
 
-    async history(token, { metadata }) {
+    async history(token, { metadata }, { all, held }) {
       const playlistId = metadata.uploadsPlaylistId as string | null;
-      if (!playlistId) return [];
-      const q = new URLSearchParams({ part: 'contentDetails', playlistId, maxResults: '50' });
-      const res = await send(token, `${at.youtubeApi}/playlistItems?${q}`);
-      if (res.status === 404) return []; // A channel with no uploads yet has no playlist.
-      if (res.status !== 200) throw toError(res, new Date());
-      const items = (res.body as { items?: Array<{ contentDetails: { videoId: string; videoPublishedAt?: string } }> }).items ?? [];
-      const publishedAt = new Map(items.map((i) => [i.contentDetails.videoId, i.contentDetails.videoPublishedAt]));
-      const found = (await videos(token, [...publishedAt.keys()], 'snippet,status,statistics')).filter((v) => v.status?.privacyStatus !== 'private');
-      const extra = await videoReport(token, found.map((v) => v.id), [...publishedAt.values()].filter((v) => v !== undefined).sort()[0]);
-      return found
-        .map((v): HistoryItem => {
-          const t = v.snippet?.thumbnails;
-          return {
-            platformPostId: v.id,
-            title: v.snippet?.title ?? '',
-            caption: v.snippet?.description ?? '',
-            url: `https://www.youtube.com/watch?v=${v.id}`,
-            thumbnailUrl: t?.medium?.url ?? t?.high?.url ?? t?.default?.url ?? null,
-            publishedAt: new Date(publishedAt.get(v.id) ?? v.snippet?.publishedAt ?? Date.now()),
-            metrics: {
-              views: count(v.statistics?.viewCount),
-              likes: count(v.statistics?.likeCount),
-              comments: count(v.statistics?.commentCount),
-              ...extra.get(v.id),
-            },
-          };
-        });
+      const publishedAt = new Map<string, string | undefined>(held.map((id) => [id, undefined]));
+      let pageToken: string | undefined;
+      if (playlistId)
+        do {
+          const q = new URLSearchParams({ part: 'contentDetails', playlistId, maxResults: '50', ...(pageToken ? { pageToken } : {}) });
+          const res = await send(token, `${at.youtubeApi}/playlistItems?${q}`);
+          if (res.status === 404) break; // A channel with no uploads yet has no playlist.
+          if (res.status !== 200) throw toError(res, new Date());
+          const page = res.body as { items?: Array<{ contentDetails: { videoId: string; videoPublishedAt?: string } }>; nextPageToken?: string };
+          for (const i of page.items ?? []) publishedAt.set(i.contentDetails.videoId, i.contentDetails.videoPublishedAt);
+          pageToken = page.nextPageToken;
+        } while (all && pageToken && publishedAt.size < HISTORY_LIMIT);
+
+      // Private videos are the owner's business, except those YouTube is going to publish.
+      const found = (await videos(token, [...publishedAt.keys()], 'snippet,status,statistics')).filter((v) => v.status?.privacyStatus !== 'private' || v.status.publishAt);
+      const isWaiting = (v: VideoResource) => v.status?.privacyStatus === 'private';
+      const live = found.filter((v) => !isWaiting(v)).map((v) => v.id);
+      const extra = new Map<string, Partial<Metrics>>();
+      for (let i = 0; i < live.length; i += 100) {
+        const ids = live.slice(i, i + 100);
+        const since = ids.map((id) => publishedAt.get(id)).filter((v) => v !== undefined).sort()[0];
+        for (const [id, m] of await videoReport(token, ids, since)) extra.set(id, m);
+      }
+      return found.map((v): HistoryItem => {
+        const t = v.snippet?.thumbnails;
+        return {
+          platformPostId: v.id,
+          title: v.snippet?.title ?? '',
+          caption: v.snippet?.description ?? '',
+          url: `https://www.youtube.com/watch?v=${v.id}`,
+          thumbnailUrl: t?.medium?.url ?? t?.high?.url ?? t?.default?.url ?? null,
+          publishedAt: new Date(isWaiting(v) ? v.status!.publishAt! : (publishedAt.get(v.id) ?? v.snippet?.publishedAt ?? Date.now())),
+          scheduled: isWaiting(v),
+          metrics: isWaiting(v)
+            ? {}
+            : {
+                views: count(v.statistics?.viewCount),
+                likes: count(v.statistics?.likeCount),
+                comments: count(v.statistics?.commentCount),
+                ...extra.get(v.id),
+              },
+        };
+      });
     },
 
     async daily(token, _id, from, to) {
