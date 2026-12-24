@@ -44,7 +44,7 @@ export default function Channel() {
         />
         <PlanButton variant="primary" request={{ accounts: [account.id] }} />
       </div>
-      {calendar ? <CalendarView key={account.id} visible={[account.id]} groups={['scheduled', 'published', 'draft', 'failed']} /> : <Lists key={account.id} account={account} />}
+      {calendar ? <CalendarView key={account.id} accounts={[account]} groups={['scheduled', 'published', 'draft', 'failed']} /> : <Lists key={account.id} account={account} />}
     </>
   );
 }

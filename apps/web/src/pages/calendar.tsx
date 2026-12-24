@@ -72,7 +72,7 @@ export default function CalendarPage() {
         </Notice>
       )}
       <CalendarView
-        visible={accounts.filter((a) => !hidden.includes(a.id)).map((a) => a.id)}
+        accounts={accounts.filter((a) => !hidden.includes(a.id))}
         groups={groups}
         filters={
           <>
