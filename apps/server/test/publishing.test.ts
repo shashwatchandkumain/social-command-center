@@ -57,6 +57,21 @@ describe('YouTube', () => {
     expect((await notes()).some((n) => n.type === 'post_published' && n.targetId === id)).toBe(true);
   });
 
+  it('never goes live early, even when scheduled only seconds ahead', async () => {
+    for (const [title, seconds] of [['Any moment now', 20], ['In a minute', 60]] as const) {
+      const when = at(h, seconds * 1000);
+      const post = await makePost(h.alice, { mediaAssetId: video.id, targets: [ytTarget(yt1.id, { title, scheduledAt: when })] });
+      await h.runFor(seconds * 1000 - 5000);
+      expect(videosFor(title).filter((v) => v.privacyStatus === 'public')).toHaveLength(0);
+      expect((await target(h.alice, post.targets[0]!.id)).status).not.toBe('published');
+      await h.runFor(2 * MIN);
+      const done = await target(h.alice, post.targets[0]!.id);
+      expect(done.status).toBe('published');
+      expect(Date.parse(done.publishedAt!)).toBeGreaterThanOrEqual(Date.parse(when));
+      expect(videosFor(title)).toHaveLength(1);
+    }
+  });
+
   it('resumes after a crash mid-upload without creating a second video', async () => {
     const post = await makePost(h.alice, { mediaAssetId: video.id, action: 'publish_now', targets: [ytTarget(yt1.id, { title: 'Crash' })] });
     // Two chunks get through, then the worker process dies.

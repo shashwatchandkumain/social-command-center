@@ -183,11 +183,15 @@ export function createYoutube(cfg: { clientId: string; clientSecret: string; end
     };
   }
 
+  /** YouTube releases public videos itself, if it hears about them at least this long before. */
+  const RELEASE_NOTICE = 30_000;
+  const canHandOver = (ctx: PublishContext) =>
+    (ctx.target.metadata as YoutubeMetadata).privacyStatus === 'public' && ctx.target.scheduledAt.getTime() - ctx.now().getTime() > RELEASE_NOTICE;
+
   /** Opens a resumable session and stores its address before any byte is sent. */
   async function openSession(ctx: PublishContext): Promise<string> {
     const meta = ctx.target.metadata as YoutubeMetadata;
-    const future = ctx.target.scheduledAt.getTime() - ctx.now().getTime() > 30_000;
-    const publishAt = future && meta.privacyStatus === 'public' ? ctx.target.scheduledAt.toISOString() : undefined;
+    const publishAt = canHandOver(ctx) ? ctx.target.scheduledAt.toISOString() : undefined;
     const q = new URLSearchParams({
       uploadType: 'resumable',
       part: 'snippet,status',
@@ -486,6 +490,8 @@ export function createYoutube(cfg: { clientId: string; clientSecret: string; end
     },
 
     async publish(ctx) {
+      // Without a timed release the video is live as soon as it is uploaded, so never start before its time.
+      if (!ctx.state.videoId && !ctx.state.uploadSessionEnc && ctx.target.scheduledAt > ctx.now() && !canHandOver(ctx)) return { kind: 'wait', until: ctx.target.scheduledAt };
       const videoId = ctx.state.videoId ?? (await upload(ctx));
       return verify(ctx, videoId);
     },
