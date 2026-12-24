@@ -62,5 +62,3 @@ docs              setup guide and architecture
 ```
 
 How it works, and why the queue is Postgres and not Redis: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-This folder is independent of the IPO Capital OS app in the rest of the repository. Neither uses the other's code, build, tests or database tables.

@@ -72,7 +72,7 @@ Both work the same for you. A has fewer parts that can break.
 
 ### GitHub
 
-The code is in your repository, in the folder `social-command-center`. Merge its branch into `main`, or choose that branch when you connect a host. The existing workflow in `.github/workflows` only builds the IPO app at the top of the repository and does not touch this folder.
+The code is in your repository `social-command-center`, on the branch `main`. Every push to it is put online by itself.
 
 `.env` is ignored by Git. Before pushing changes of your own, `git status` should never list it.
 
@@ -80,8 +80,8 @@ The code is in your repository, in the folder `social-command-center`. Merge its
 
 You can do this without running anything on your own computer.
 
-1. In [Render](https://render.com), choose **New → Blueprint** and pick the repository and branch.
-2. Set **Blueprint Path** to `social-command-center/render.yaml`.
+1. In [Render](https://render.com), choose **New → Blueprint** and pick the repository `social-command-center`.
+2. Choose the branch `main` and leave **Blueprint Path** as it is.
 3. Fill in the four values it asks for: `ALLOWED_EMAILS`, `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Everything else is added later, under **Environment**.
 4. When it is running, copy its address, such as `https://social-command-center.onrender.com`. Wherever this guide says `YOUR-APP-ADDRESS`, use yours.
 5. Add that address in Supabase (step 1.5).
@@ -112,13 +112,13 @@ Know the limits of the free route. Render gives 750 free hours a month, enough f
 
 ### Railway, or any host that runs Docker
 
-The `Dockerfile` contains the website, API and scheduler. On Railway: **New project → Deploy from GitHub**, set the service's **Root Directory** to `/social-command-center`, add the variables from `.env.example`, set the health check path to `/health`, and generate a domain for `APP_URL`. Turn off any "sleep when idle" option.
+The `Dockerfile` contains the website, API and scheduler. On Railway: **New project → Deploy from GitHub**, add the variables from `.env.example`, set the health check path to `/health`, and generate a domain for `APP_URL`. Turn off any "sleep when idle" option.
 
 ### B. Vercel for the website, Render or Railway for the backend
 
 1. Set up the backend as above, but with `SERVE_WEB=false`.
 2. In `vercel.json`, replace `https://REPLACE-WITH-YOUR-BACKEND.invalid` with the backend's address. Commit and push.
-3. In Vercel, import the repository and set **Root Directory** to `social-command-center`. The rest is read from `vercel.json`. No environment variables or secrets go into Vercel.
+3. In Vercel, import the repository. The settings are read from `vercel.json`. No environment variables or secrets go into Vercel.
 4. Set `APP_URL` **on the backend** to the **Vercel** address, and use that address in Supabase, Google, Meta and storage as well.
 
 The website calls `/api/…` on its own address, and Vercel passes it on. That is what keeps the sign-in cookies private to one site, so do not point the website at the backend directly. With storage other than R2 or Supabase, add its address to `media-src` and `connect-src` in `vercel.json`.

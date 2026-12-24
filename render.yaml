@@ -1,10 +1,8 @@
-# Render Blueprint. When Render asks for the Blueprint path, enter:
-#   social-command-center/render.yaml
+# Render Blueprint. Render finds this file by itself.
 services:
   - type: web
     name: social-command-center
     runtime: node
-    rootDir: social-command-center
     # Free is enough for planning. A free service sleeps when nobody visits and takes about a minute to
     # wake up. For automatic posting it has to stay awake: see "Keeping a free server awake" in docs/SETUP.md.
     plan: free
@@ -36,7 +34,6 @@ services:
   # - type: worker
   #   name: social-command-center-worker
   #   runtime: node
-  #   rootDir: social-command-center
   #   plan: starter
   #   region: singapore
   #   buildCommand: npm ci --include=dev && npm run build:server
