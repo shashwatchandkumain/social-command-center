@@ -19,7 +19,7 @@ import {
 } from '@scc/shared';
 import { keepPreviousData, QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { api, ApiError, messageOf, toQuery } from './api.ts';
+import { api, ApiError, download, messageOf, toQuery } from './api.ts';
 import { useUi } from './ui-state.ts';
 
 export const queryClient = new QueryClient({
@@ -176,6 +176,16 @@ export function useSaveSettings() {
 }
 
 /** Changes the look at once and remembers it on the server, so it is still there after a reload and on other devices. */
+/** Everything about the accounts and posts, as one Excel file. */
+export function useExport() {
+  return useMutation({
+    mutationKey: ['export'],
+    mutationFn: () => download('/export'),
+    onSuccess: (name) => toast.success('Your data is saved.', { description: name }),
+    onError: (err) => toast.error(messageOf(err)),
+  });
+}
+
 export function useChangeTheme(): (theme: UserSettings['theme']) => void {
   const save = useSaveSettings();
   const setTheme = useUi((s) => s.setTheme);

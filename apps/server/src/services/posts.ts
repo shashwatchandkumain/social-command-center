@@ -427,7 +427,7 @@ export async function markPosted(app: App, userId: string, id: string, input: Ma
     const key = input.url ? postKey(t.platform, input.url) : null;
 
     const [real] = await sql`
-      select t.id, t.title, t.caption, t.platform_post_id, t.published_url, t.platform_thumbnail_url, t.published_at
+      select t.id, t.title, t.caption, t.platform_post_id, t.published_url, t.platform_thumbnail_url, t.published_at, t.details
       from scc.post_targets t join scc.posts p on p.id = t.post_id
       where t.user_id = ${userId} and t.account_id = ${t.accountId} and p.source = 'imported' and t.status = 'published'
         and (t.id = ${input.matchId ?? null} or t.platform_post_id = ${key} or position('/' || ${key}::text in t.published_url) > 0)
@@ -442,7 +442,7 @@ export async function markPosted(app: App, userId: string, id: string, input: Ma
     await sql`
       update scc.post_targets set status = 'published', published_via = ${real ? 'imported' : 'manual'}, published_at = ${at},
         title = ${real?.title ?? t.title}, caption = ${real?.caption ?? t.caption}, platform_thumbnail_url = ${real?.platformThumbnailUrl ?? null},
-        published_url = ${real?.publishedUrl ?? link?.url ?? null}, platform_post_id = ${real?.platformPostId ?? link?.postId ?? null}, plan = ${plan}::text::jsonb,
+        published_url = ${real?.publishedUrl ?? link?.url ?? null}, platform_post_id = ${real?.platformPostId ?? link?.postId ?? null}, plan = ${plan}::text::jsonb, details = ${JSON.stringify(real?.details ?? {})}::text::jsonb,
         error_code = null, error_message = null, retryable = false, publish_state = '{}', progress = null
       where id = ${id}`;
     await writeLog(sql, { userId, targetId: id, accountId: t.accountId, event: 'marked_posted', message: 'Marked as posted by you.' });
@@ -458,7 +458,7 @@ export async function reopenPlan(app: App, userId: string, id: string): Promise<
     if (!t.plan || t.publishMethod !== 'manual' || !(t.status === 'published' || isHeld(t))) throw conflict('not_ticked', 'Only a plan that was ticked off can be put back.');
     await restorePlan(sql, userId, id, app.now());
     if (t.platformPostId) {
-      const real = { platformPostId: t.platformPostId, title: t.title, caption: t.caption, url: t.publishedUrl, thumbnailUrl: t.platformThumbnailUrl, metrics: {} };
+      const real = { platformPostId: t.platformPostId, title: t.title, caption: t.caption, url: t.publishedUrl, thumbnailUrl: t.platformThumbnailUrl, details: t.details, metrics: {} };
       const added = await importPosts(sql, { id: t.accountId, userId, platform: t.platform }, [{ ...real, publishedAt: t.publishedAt ?? t.scheduledAt!, scheduled: isHeld(t) }]);
       await sql`update scc.analytics_snapshots set target_id = ${added.get(t.platformPostId)!} where target_id = ${id}`;
     }

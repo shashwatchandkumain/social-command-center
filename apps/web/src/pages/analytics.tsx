@@ -1,4 +1,4 @@
-import { RefreshCw } from 'lucide-react';
+import { Download, RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { AccountAvatar } from '@/components/platform.tsx';
@@ -10,7 +10,7 @@ import { Trends } from '@/features/results/trends.tsx';
 import { Videos } from '@/features/results/videos.tsx';
 import { cn } from '@/lib/cn.ts';
 import { ago } from '@/lib/format.ts';
-import { useAccounts } from '@/lib/queries.ts';
+import { useAccounts, useExport } from '@/lib/queries.ts';
 
 export default function Analytics() {
   const [params, setParams] = useSearchParams();
@@ -27,6 +27,7 @@ export default function Analytics() {
       },
       { replace: true },
     );
+  const exporting = useExport();
   const sync = useRefresh(account ? [account] : accounts);
   const last = (account ? [account] : (accounts ?? [])).map((a) => a.lastSyncedAt).filter((v) => v !== null).sort().at(-1);
 
@@ -46,6 +47,9 @@ export default function Analytics() {
                 { value: 'trends', label: 'By account' },
               ]}
             />
+            <Button size="icon" aria-label="Export data" title="Export data" onClick={() => exporting.mutate()} loading={exporting.isPending}>
+              {!exporting.isPending && <Download />}
+            </Button>
             <Button onClick={() => sync.mutate(undefined)} loading={sync.isPending} disabled={!accounts?.some((a) => a.status !== 'disconnected')}>
               <RefreshCw /> Refresh
             </Button>

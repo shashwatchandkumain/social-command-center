@@ -1,4 +1,5 @@
 import { isYoutubeShort, type Metrics, type YoutubeMetadata } from '@scc/shared';
+import { Duration } from 'luxon';
 import { form, NetworkError, request, type HttpResult } from '../lib/http.ts';
 import type { Endpoints } from './endpoints.ts';
 import {
@@ -112,6 +113,9 @@ const offline = (err: unknown) =>
     ? new PublishError('network', 'Could not reach YouTube. Trying again shortly.', { retryable: true, cause: err })
     : err;
 
+/** "PT1M5S" is 65. A video that is still being worked on has no length yet, given as "P0D". */
+const seconds = (iso = '') => Duration.fromISO(iso).as('seconds') || undefined;
+
 interface VideoResource {
   id: string;
   snippet?: {
@@ -119,7 +123,9 @@ interface VideoResource {
     description?: string;
     publishedAt?: string;
     thumbnails?: Record<string, { url: string }>;
+    tags?: string[];
   };
+  contentDetails?: { duration?: string };
   status?: {
     uploadStatus?: string;
     privacyStatus?: string;
@@ -582,7 +588,7 @@ export function createYoutube(cfg: { clientId: string; clientSecret: string; end
         } while (all && pageToken && publishedAt.size < HISTORY_LIMIT);
 
       // Private videos are the owner's business, except those YouTube is going to publish.
-      const found = (await videos(token, [...publishedAt.keys()], 'snippet,status,statistics')).filter((v) => v.status?.privacyStatus !== 'private' || v.status.publishAt);
+      const found = (await videos(token, [...publishedAt.keys()], 'snippet,status,statistics,contentDetails')).filter((v) => v.status?.privacyStatus !== 'private' || v.status.publishAt);
       const isWaiting = (v: VideoResource) => v.status?.privacyStatus === 'private';
       const live = found.filter((v) => !isWaiting(v)).map((v) => v.id);
       const extra = new Map<string, Partial<Metrics>>();
@@ -601,6 +607,8 @@ export function createYoutube(cfg: { clientId: string; clientSecret: string; end
           thumbnailUrl: t?.medium?.url ?? t?.high?.url ?? t?.default?.url ?? null,
           publishedAt: new Date(isWaiting(v) ? v.status!.publishAt! : (publishedAt.get(v.id) ?? v.snippet?.publishedAt ?? Date.now())),
           scheduled: isWaiting(v),
+          // YouTube does not say here whether a video is a Short.
+          details: { kind: 'Video', seconds: seconds(v.contentDetails?.duration), tags: v.snippet?.tags },
           metrics: isWaiting(v)
             ? {}
             : {

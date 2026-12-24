@@ -104,6 +104,20 @@ export async function getAnalytics(app: App, userId: string, q: { from: string; 
 
 const addDays = (date: string, n: number) => new Date(Date.parse(date) + n * 86_400_000).toISOString().slice(0, 10);
 
+/** What an account's posts usually get: the middle one of its latest 20 that have had time to collect views. */
+export async function usualViewsOf(app: App, userId: string): Promise<Map<string, number>> {
+  const rows = await app.sql`
+    select account_id, percentile_cont(0.5) within group (order by views)::float8 as views from (
+      select t.account_id, n.views, row_number() over (partition by t.account_id order by t.published_at desc) as i
+      from scc.post_targets t
+      cross join lateral (select (s.metrics ->> 'views')::float8 as views from scc.analytics_snapshots s where s.target_id = t.id order by s.metric_date desc limit 1) n
+      where t.user_id = ${userId} and t.status = 'published' and n.views is not null
+        -- Newer posts are still collecting views and would pull the figure down.
+        and t.published_at < ${app.now()}::timestamptz - interval '3 days'
+    ) x where i <= 20 group by account_id having count(*) >= 5`;
+  return new Map(rows.map((u) => [u.accountId as string, Math.round(u.views)]));
+}
+
 /**
  * How each account did over its latest full days, and over as many days before. The platforms report at
  * different speeds, so every account is measured up to the last day it has really reported.
@@ -111,23 +125,14 @@ const addDays = (date: string, n: number) => new Date(Date.parse(date) + n * 86_
 export async function getResults(app: App, userId: string, days: number): Promise<ResultsDto> {
   const { sql } = app;
   const today = app.now().toISOString().slice(0, 10);
-  const [accounts, rows, usual] = await Promise.all([
+  const [accounts, rows, usualViews] = await Promise.all([
     sql`select id as account_id, platform, analytics_note as note, last_synced_at from scc.social_accounts where user_id = ${userId} order by platform desc, slot`,
     sql`
       select metric_date::text as date, account_id, metrics from scc.analytics_snapshots
       where user_id = ${userId} and target_id is null and metric_date >= ${addDays(today, -2 * days - 10)} and metric_date < ${today}
       order by metric_date`,
-    sql`
-      select account_id, percentile_cont(0.5) within group (order by views)::float8 as views from (
-        select t.account_id, n.views, row_number() over (partition by t.account_id order by t.published_at desc) as i
-        from scc.post_targets t
-        cross join lateral (select (s.metrics ->> 'views')::float8 as views from scc.analytics_snapshots s where s.target_id = t.id order by s.metric_date desc limit 1) n
-        where t.user_id = ${userId} and t.status = 'published' and n.views is not null
-          -- Newer posts are still collecting views and would pull the figure down.
-          and t.published_at < ${app.now()}::timestamptz - interval '3 days'
-      ) x where i <= 20 group by account_id having count(*) >= 5`,
+    usualViewsOf(app, userId),
   ]);
-  const usualViews = new Map(usual.map((u) => [u.accountId, Math.round(u.views)]));
   return {
     days,
     accounts: accounts.map((a) => {

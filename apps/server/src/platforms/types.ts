@@ -66,7 +66,15 @@ export interface HistoryItem {
   publishedAt: Date;
   /** Not live yet: the platform itself will publish it at `publishedAt`. */
   scheduled?: boolean;
+  details: PostDetails;
   metrics: Partial<Metrics>;
+}
+
+/** What a platform says about a post besides its numbers. Anything it leaves out is unknown. */
+export interface PostDetails {
+  kind?: string;
+  seconds?: number;
+  tags?: string[];
 }
 
 export interface HistoryRequest {

@@ -13,6 +13,7 @@ import {
   Plus,
   Rows3,
   Search,
+  Download,
   Settings,
   Sun,
   TriangleAlert,
@@ -28,7 +29,7 @@ import { PostSheet } from '@/features/posts/sheet.tsx';
 import { api } from '@/lib/api.ts';
 import { cn } from '@/lib/cn.ts';
 import { ago } from '@/lib/format.ts';
-import { queryClient, useAccounts, useChangeTheme, useOverview, useSystem } from '@/lib/queries.ts';
+import { queryClient, useAccounts, useChangeTheme, useExport, useOverview, useSystem } from '@/lib/queries.ts';
 import { useUi } from '@/lib/ui-state.ts';
 import { NotificationBell } from './notifications.tsx';
 import { AccountAvatar } from './platform.tsx';
@@ -67,6 +68,7 @@ export async function signOut(): Promise<void> {
 
 export function Shell({ me }: { me: MeDto }) {
   const [more, setMore] = useState(false);
+  const exporting = useExport();
   const { pathname } = useLocation();
   useThemeFromSettings(me);
   useShortcuts();
@@ -101,6 +103,11 @@ export function Shell({ me }: { me: MeDto }) {
           <NavList collapsed={false} />
           <ul className="mt-4 space-y-0.5 border-t pt-3">
             <NavItem to="/settings" label="Settings" icon={<Settings />} collapsed={false} />
+            <li>
+              <button className={item({ isActive: false })} onClick={() => exporting.mutate()} disabled={exporting.isPending}>
+                <Download /> Export data
+              </button>
+            </li>
             <li>
               <ThemeSwitch className={item({ isActive: false })} />
             </li>
@@ -159,6 +166,7 @@ function useShortcuts() {
 
 function Sidebar({ me }: { me: MeDto }) {
   const { collapsed, toggleSidebar } = useUi();
+  const exporting = useExport();
   const plan = usePlan((s) => s.open);
   const side = collapsed ? 'right' : 'bottom';
   return (
@@ -200,6 +208,9 @@ function Sidebar({ me }: { me: MeDto }) {
               <Link to="/settings">
                 <Settings /> Settings
               </Link>
+            </MenuItem>
+            <MenuItem onSelect={() => exporting.mutate()} disabled={exporting.isPending}>
+              <Download /> Export data
             </MenuItem>
             <MenuItem asChild>
               <ThemeSwitch className="w-full" />

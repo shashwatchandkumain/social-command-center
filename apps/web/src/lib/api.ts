@@ -12,7 +12,7 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
@@ -25,13 +25,33 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
     if ((err as Error).name === 'AbortError') throw err;
     throw new ApiError(0, 'offline', 'Could not reach the server. Check your connection and try again.');
   }
-  const json: unknown = await res.json().catch(() => null);
   if (!res.ok) {
+    const json: unknown = await res.json().catch(() => null);
     const e = (json as ApiErrorBody | null)?.error;
     // A proxy in front of the server answers with its own page while the server is starting or down.
     throw new ApiError(res.status, e?.code ?? 'server_unavailable', e?.message ?? 'The server is not responding right now. Try again in a moment.', e?.details);
   }
-  return json as T;
+  return res;
+}
+
+async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const res = await send(method, path, body, signal);
+  return (await res.json().catch(() => null)) as T;
+}
+
+/** Fetched first and saved after, so a problem is shown here instead of becoming a broken file. */
+export async function download(path: string): Promise<string> {
+  const res = await send('GET', path);
+  const name = /filename="?([^";]+)/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'download';
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return name;
 }
 
 export const api = {

@@ -107,6 +107,10 @@ async function saveHistory(app: App, account: AccountRef, items: HistoryItem[]):
     for (const i of fresh) if (plans.has(i.platformPostId)) await fulfilPlan(sql, account, plans.get(i.platformPostId)!, i);
     const added = await importPosts(sql, account, fresh.filter((i) => !plans.has(i.platformPostId)));
 
+    await sql`
+      update scc.post_targets t set details = i.details from jsonb_to_recordset(${rows}::text::jsonb) as i(platform_post_id text, details jsonb)
+      where t.account_id = ${account.id} and t.platform_post_id = i.platform_post_id and t.details <> i.details`;
+
     const numbers = items.flatMap((i) => {
       const before = known.get(i.platformPostId);
       const target_id = before?.id ?? plans.get(i.platformPostId) ?? added.get(i.platformPostId);

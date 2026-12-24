@@ -218,6 +218,7 @@ describe('results', () => {
     expect((await target(h.alice, id)).metrics!.impressions).toBe(3600);
     expect(h.fake.audience.reachJobs).toHaveLength(1);
 
+    expect((await h.app.sql`select details from scc.post_targets where id = ${id}`)[0]!.details).toEqual({ kind: 'Video', seconds: 65, tags: ['sample'] });
     const { history } = await h.alice.get<PostResultsDto>(`/targets/${id}/results`);
     expect(history.map((d) => d.metrics.views)).toEqual([5400, 9000]);
     await expect(h.bob.get(`/targets/${id}/results`)).rejects.toMatchObject({ status: 404 });

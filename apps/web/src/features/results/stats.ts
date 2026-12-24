@@ -1,4 +1,4 @@
-import type { InstagramMetadata, MetricKey, Platform, TargetDto } from '@scc/shared';
+import { compareWithUsual, type Comparison, type InstagramMetadata, type MetricKey, type Platform, type TargetDto } from '@scc/shared';
 import { compact, duration } from '@/lib/format.ts';
 
 const DAY = 86_400_000;
@@ -66,15 +66,15 @@ export function allStats(t: TargetDto): Stat[] {
 export const isStory = (t: TargetDto) => t.platform === 'instagram' && t.source === 'app' && (t.metadata as InstagramMetadata).mediaType === 'STORIES';
 
 export interface Verdict {
-  tone: 'up' | 'same' | 'down';
+  tone: Comparison['tone'];
   text: string;
 }
-/** How a post did next to what this account usually gets. Says nothing while it is too early to tell. */
+/** The comparison with the account's usual views, in words. */
 export function verdict(t: TargetDto, usualViews: number | null | undefined): Verdict | null {
-  const views = t.metrics?.views;
-  if (views == null || !usualViews || !t.publishedAt || Date.now() - Date.parse(t.publishedAt) < 3 * DAY) return null;
-  const ratio = views / usualViews;
-  if (ratio >= 1.25) return { tone: 'up', text: `${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}× your usual views` };
-  if (ratio > 0.75) return { tone: 'same', text: 'About your usual views' };
-  return { tone: 'down', text: ratio < 0.01 ? 'Under 1% of your usual views' : `${Math.round(ratio * 100)}% of your usual views` };
+  const c = compareWithUsual(t.metrics?.views, usualViews, t.publishedAt ? new Date(t.publishedAt) : null, new Date());
+  if (!c) return null;
+  const { tone, ratio } = c;
+  if (tone === 'up') return { tone, text: `${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}× your usual views` };
+  if (tone === 'same') return { tone, text: 'About your usual views' };
+  return { tone, text: ratio < 0.01 ? 'Under 1% of your usual views' : `${Math.round(ratio * 100)}% of your usual views` };
 }

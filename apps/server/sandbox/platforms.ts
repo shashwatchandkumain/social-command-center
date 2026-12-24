@@ -263,7 +263,8 @@ export function createFakePlatforms(s: FakeState): Express {
         return [
           {
             id: v.id,
-            snippet: { title: v.title, description: v.description, publishedAt: new Date(v.uploadedAt).toISOString(), thumbnails: {} },
+            snippet: { title: v.title, description: v.description, publishedAt: new Date(v.uploadedAt).toISOString(), thumbnails: {}, tags: ['sample'] },
+            contentDetails: { duration: 'PT1M5S' },
             status: { uploadStatus: v.uploadStatus, privacyStatus: v.privacyStatus, failureReason: v.failureReason, publishAt: v.publishAt ?? undefined, embeddable: v.embeddable ?? true, selfDeclaredMadeForKids: v.madeForKids },
             statistics: { viewCount: String(numbers(v.id).views ?? 0), likeCount: String(numbers(v.id).likes ?? 0), commentCount: String(numbers(v.id).comments ?? 0) },
           },

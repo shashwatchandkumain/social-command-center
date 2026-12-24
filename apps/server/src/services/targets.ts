@@ -12,7 +12,7 @@ import type { PendingQuery, Row } from 'postgres';
 import type { App } from '../context.ts';
 import type { Db } from '../db.ts';
 import { notFound } from '../lib/errors.ts';
-import type { PublishState } from '../platforms/types.ts';
+import type { PostDetails, PublishState } from '../platforms/types.ts';
 import { thumbnailLink } from './media.ts';
 import { toMetrics } from './metrics.ts';
 
@@ -42,6 +42,7 @@ export interface TargetRow {
   remindedAt: Date | null;
   publishState: PublishState;
   plan: PlanDto | null;
+  details: PostDetails;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -49,7 +50,7 @@ export interface TargetRow {
 export const targetColumns = (sql: Db) => sql`
   t.id, t.post_id, t.user_id, t.account_id, t.platform, t.title, t.caption, t.metadata, t.cover_asset_id, t.publish_method, t.status,
   t.scheduled_at, t.published_at, t.published_via, t.platform_post_id, t.published_url, t.platform_thumbnail_url, t.progress,
-  t.error_code, t.error_message, t.retryable, t.warnings, t.reminded_at, t.publish_state, t.plan, t.created_at, t.updated_at`;
+  t.error_code, t.error_message, t.retryable, t.warnings, t.reminded_at, t.publish_state, t.plan, t.details, t.created_at, t.updated_at`;
 
 const viewColumns = (sql: Db) => sql`
   ${targetColumns(sql)},

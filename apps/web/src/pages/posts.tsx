@@ -1,6 +1,6 @@
 import type { TargetDto } from '@scc/shared';
 import { zonedToUtcIso } from '@scc/shared';
-import { Layers, LayoutGrid, List, ListFilter, Rows3, Search, X } from 'lucide-react';
+import { Download, Layers, LayoutGrid, List, ListFilter, Rows3, Search, X } from 'lucide-react';
 import { DateTime } from 'luxon';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
@@ -17,7 +17,7 @@ import { PostThumb } from '@/features/posts/thumb.tsx';
 import { PostList } from '@/features/posts/list.tsx';
 import { cn } from '@/lib/cn.ts';
 import { compact, plural, useDates } from '@/lib/format.ts';
-import { useAccounts, useSystem, useTargets } from '@/lib/queries.ts';
+import { useAccounts, useExport, useSystem, useTargets } from '@/lib/queries.ts';
 
 const PAGE = 40;
 /** As many as the server sends at once. */
@@ -37,6 +37,7 @@ export default function Posts() {
   const dates = useDates();
   const { data: accounts } = useAccounts();
   const { data: system } = useSystem();
+  const exporting = useExport();
   const [view, setView] = useState<'table' | 'grid'>(() => (localStorage.getItem('scc-posts-view') === 'grid' ? 'grid' : 'table'));
   const [limit, setLimit] = useState(PAGE);
   const get = (k: string) => params.get(k) ?? '';
@@ -90,13 +91,18 @@ export default function Posts() {
         title="Posts"
         sub={data ? `${plural(data.total, 'post')}${filtered ? ' match' : tab === 'all' ? ' across your accounts' : ''}` : ' '}
         actions={
-          system?.storage.configured && (
-            <Button asChild>
-              <Link to="/bulk">
-                <Layers /> Bulk schedule
-              </Link>
+          <>
+            {system?.storage.configured && (
+              <Button asChild>
+                <Link to="/bulk">
+                  <Layers /> Bulk schedule
+                </Link>
+              </Button>
+            )}
+            <Button onClick={() => exporting.mutate()} loading={exporting.isPending}>
+              <Download /> Export data
             </Button>
-          )
+          </>
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">

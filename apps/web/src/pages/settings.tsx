@@ -9,7 +9,7 @@ import {
   type SystemStatusDto,
   type UserSettings,
 } from '@scc/shared';
-import { CircleCheck, CircleX, Copy, LogOut, Moon, Search, Sun, TriangleAlert } from 'lucide-react';
+import { CircleCheck, CircleX, Copy, Download, LogOut, Moon, Search, Sun, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { toast } from 'sonner';
@@ -23,7 +23,7 @@ import { copyText } from '@/features/posts/actions.tsx';
 import { api, messageOf } from '@/lib/api.ts';
 import { cn } from '@/lib/cn.ts';
 import { ago, bytes } from '@/lib/format.ts';
-import { queryClient, useChangeTheme, useMe, useSaveSettings, useSystem } from '@/lib/queries.ts';
+import { queryClient, useChangeTheme, useExport, useMe, useSaveSettings, useSystem } from '@/lib/queries.ts';
 import { useUi } from '@/lib/ui-state.ts';
 
 export default function Settings() {
@@ -46,6 +46,7 @@ export default function Settings() {
           {auto && <YoutubeDefaults settings={me.settings} />}
           <Notifications settings={me.settings} />
           <Appearance />
+          <YourData />
           <System />
       </div>
     </>
@@ -61,6 +62,20 @@ const Section = ({ id, title, hint, children }: { id: string; title: string; hin
     <div className="min-w-0">{children}</div>
   </section>
 );
+
+function YourData() {
+  const exporting = useExport();
+  return (
+    <Section id="data" title="Your data" hint="One Excel file. It opens in Excel and Google Sheets.">
+      <Button onClick={() => exporting.mutate()} loading={exporting.isPending}>
+        <Download /> Export data
+      </Button>
+      <p className="mt-3 max-w-[60ch] text-[13px] leading-relaxed text-muted">
+        Every post with its date, time, caption and numbers, how each one did next to your usual views, day by day totals, and what is planned. Passwords, access keys and your email are not in it.
+      </p>
+    </Section>
+  );
+}
 
 function Profile({ name, email }: { name: string; email: string }) {
   const [value, setValue] = useState(name);

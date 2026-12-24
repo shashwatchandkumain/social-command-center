@@ -358,6 +358,7 @@ export function createInstagram(cfg: { appId: string; appSecret: string; configI
         url: m.permalink ?? null,
         thumbnailUrl: m.thumbnail_url ?? (m.media_type === 'VIDEO' ? null : (m.media_url ?? null)),
         publishedAt: new Date(m.timestamp),
+        details: { kind: m.media_product_type === 'REELS' ? 'Reel' : m.media_type === 'CAROUSEL_ALBUM' ? 'Carousel' : m.media_type === 'VIDEO' ? 'Video' : m.media_type === 'IMAGE' ? 'Photo' : undefined },
         metrics: { likes: m.like_count ?? null, comments: m.comments_count ?? null, ...insights[i] },
       }));
     },

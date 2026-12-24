@@ -165,6 +165,18 @@ export function isYoutubeShort(media: Pick<RuleMedia, 'durationSeconds' | 'width
   );
 }
 
+export interface Comparison {
+  tone: 'up' | 'same' | 'down';
+  /** 2 is twice the usual views. */
+  ratio: number;
+}
+/** How a post did next to what its account usually gets. Says nothing while it is too early to tell. */
+export function compareWithUsual(views: number | null | undefined, usual: number | null | undefined, publishedAt: Date | null, now: Date): Comparison | null {
+  if (views == null || !usual || !publishedAt || now.getTime() - publishedAt.getTime() < 3 * 86_400_000) return null;
+  const ratio = views / usual;
+  return { ratio, tone: ratio >= 1.25 ? 'up' : ratio > 0.75 ? 'same' : 'down' };
+}
+
 /** Accepts only links that point at a real post page on the target platform. */
 export function parsePlatformUrl(platform: Platform, raw: string): { url: string; postId: string | null } | null {
   let url: URL;

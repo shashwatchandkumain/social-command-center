@@ -107,15 +107,15 @@ export async function importPosts(sql: Db, account: AccountRef, items: HistoryIt
   const rows = await sql`
     with item as materialized (
       select gen_random_uuid() as post_id, x.* from jsonb_to_recordset(${JSON.stringify(items.map(toRow))}::text::jsonb)
-        as x(platform_post_id text, title text, caption text, url text, thumbnail text, moment timestamptz, scheduled boolean)
+        as x(platform_post_id text, title text, caption text, url text, thumbnail text, moment timestamptz, scheduled boolean, details jsonb)
     ), post as (
       insert into scc.posts (id, user_id, title, source, created_at)
       select post_id, ${account.userId}, title, 'imported', least(moment, now()) from item
     )
-    insert into scc.post_targets (post_id, user_id, account_id, platform, title, caption, publish_method, status, published_via, published_at, scheduled_at, platform_post_id, published_url, platform_thumbnail_url)
+    insert into scc.post_targets (post_id, user_id, account_id, platform, title, caption, publish_method, status, published_via, published_at, scheduled_at, platform_post_id, published_url, platform_thumbnail_url, details)
     select post_id, ${account.userId}, ${account.id}, ${account.platform}, title, caption, 'manual',
            case when scheduled then 'scheduled' else 'published' end, 'imported',
-           case when not scheduled then moment end, case when scheduled then moment end, platform_post_id, url, thumbnail
+           case when not scheduled then moment end, case when scheduled then moment end, platform_post_id, url, thumbnail, details
     from item
     returning id, platform_post_id`;
   return new Map(rows.map((r) => [r.platformPostId as string, r.id as string]));
@@ -129,6 +129,7 @@ export const toRow = (i: HistoryItem) => ({
   thumbnail: i.thumbnailUrl,
   moment: i.publishedAt.toISOString(),
   scheduled: i.scheduled ?? false,
+  details: i.details,
 });
 
 /** The app may have imported a post before learning that it is one of ours. Keep ours, with the numbers, and drop the copy. */
@@ -149,7 +150,7 @@ export async function restorePlan(sql: Db, userId: string, targetId: string, now
     update scc.post_targets t set
       title = coalesce(plan ->> 'title', title), caption = coalesce(plan ->> 'caption', caption),
       scheduled_at = coalesce((plan ->> 'scheduledAt')::timestamptz, scheduled_at, ${now}), plan = null, status = 'scheduled', reminded_at = null,
-      published_via = null, published_at = null, published_url = null, platform_post_id = null, platform_thumbnail_url = null
+      published_via = null, published_at = null, published_url = null, platform_post_id = null, platform_thumbnail_url = null, details = '{}'
     where id = ${targetId} returning scheduled_at`;
   await schedulePublish(sql, userId, targetId, t!.scheduledAt > now ? t!.scheduledAt : now);
 }

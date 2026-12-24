@@ -26,6 +26,7 @@ import { requireStorage } from '../context.ts';
 import { scheduleSync } from '../jobs/queue.ts';
 import { conflict, notFound } from '../lib/errors.ts';
 import * as accounts from '../services/accounts.ts';
+import { exportWorkbook } from '../services/export.ts';
 import * as insights from '../services/insights.ts';
 import * as media from '../services/media.ts';
 import * as posts from '../services/posts.ts';
@@ -47,6 +48,10 @@ export function apiRoutes(app: App): Router {
   r.get('/overview', async (req, res) => void res.json(await insights.getOverview(app, userId(req))));
   r.get('/analytics', async (req, res) => void res.json(await insights.getAnalytics(app, userId(req), parse(analyticsQuerySchema, req.query))));
   r.get('/results', async (req, res) => void res.json(await insights.getResults(app, userId(req), parse(resultsQuerySchema, req.query).days)));
+  r.get('/export', async (req, res) => {
+    const { file, name } = await exportWorkbook(app, userId(req));
+    res.attachment(name).type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(file);
+  });
 
   // ── Accounts ──
   r.get('/accounts', async (req, res) => void res.json(await accounts.listAccounts(sql, userId(req), app.now())));
