@@ -201,6 +201,9 @@ export function parsePlatformUrl(platform: Platform, raw: string): { url: string
     : null;
 }
 
+/** The owner's page for a video: its analytics once it is live, its details while it still waits. */
+export const youtubeStudioUrl = (videoId: string, live: boolean) => `https://studio.youtube.com/video/${encodeURIComponent(videoId)}/${live ? 'analytics/tab-overview/period-default' : 'edit'}`;
+
 /** What two links to the same post have in common: YouTube's video id, or Instagram's short code. */
 export function postKey(platform: Platform, raw: string): string | null {
   const link = parsePlatformUrl(platform, raw);

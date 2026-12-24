@@ -1,6 +1,6 @@
 import type { MarkPosted, PostDto, TargetDto } from '@scc/shared';
-import { moveToDate, PLATFORM_NAME, zonedToUtcIso } from '@scc/shared';
-import { Ban, CalendarClock, CircleCheck, Copy, CopyPlus, Ellipsis, ExternalLink, Eye, Link2, Pencil, RotateCcw, Send, Trash2, Undo2 } from 'lucide-react';
+import { moveToDate, PLATFORM_NAME, youtubeStudioUrl, zonedToUtcIso } from '@scc/shared';
+import { Ban, CalendarClock, ChartColumn, CircleCheck, Copy, CopyPlus, Ellipsis, ExternalLink, Eye, Link2, Pencil, RotateCcw, Send, Trash2, Undo2 } from 'lucide-react';
 import { DateTime } from 'luxon';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -55,6 +55,9 @@ export const useReschedule = () => {
     success: (t) => (t.status === 'draft' ? `Draft moved to ${dates.full(t.scheduledAt!)}.` : `Set for ${dates.full(t.scheduledAt!)}.`),
   });
 };
+/** Only for videos whose YouTube id is known. */
+export const studioUrl = (t: TargetDto) => (t.platform === 'youtube' && t.platformPostId ? youtubeStudioUrl(t.platformPostId, t.status === 'published') : null);
+
 export async function copyText(text: string, what: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text);
@@ -72,6 +75,7 @@ export function PostMenu({ target, showView = true, className }: { target: Targe
   const retry = useRetry();
   const reopen = useReopen();
   const duplicate = useDuplicate();
+  const studio = studioUrl(target);
   return (
     <Menu>
       <MenuTrigger asChild>
@@ -124,6 +128,13 @@ export function PostMenu({ target, showView = true, className }: { target: Targe
           <MenuItem asChild>
             <a href={target.publishedUrl} target="_blank" rel="noreferrer">
               <ExternalLink /> Open on {PLATFORM_NAME[target.platform]}
+            </a>
+          </MenuItem>
+        )}
+        {studio && (
+          <MenuItem asChild>
+            <a href={studio} target="_blank" rel="noreferrer">
+              <ChartColumn /> Open in YouTube Studio
             </a>
           </MenuItem>
         )}

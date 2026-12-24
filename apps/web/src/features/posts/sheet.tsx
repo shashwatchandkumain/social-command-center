@@ -7,7 +7,7 @@ import {
   type TargetDto,
   type YoutubeMetadata,
 } from '@scc/shared';
-import { CalendarClock, CalendarCheck2, ChevronRight, CircleCheck, Copy, ExternalLink, Link2, Pencil, RotateCcw, X } from 'lucide-react';
+import { CalendarClock, CalendarCheck2, ChartColumn, ChevronRight, CircleCheck, Copy, ExternalLink, Link2, Pencil, RotateCcw, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { AccountAvatar, handleOf } from '@/components/platform.tsx';
@@ -19,7 +19,7 @@ import { PostResults } from '@/features/results/post-results.tsx';
 import { cn } from '@/lib/cn.ts';
 import { countdown, useDates, useNow } from '@/lib/format.ts';
 import { usePost, useTarget, useTargetLogs } from '@/lib/queries.ts';
-import { copyText, PostMenu, useMarkPosted, usePostDialog, useReopen, useRetry } from './actions.tsx';
+import { copyText, PostMenu, useMarkPosted, usePostDialog, studioUrl, useReopen, useRetry } from './actions.tsx';
 import { useOpenPost } from './sheet-link.ts';
 import { can, isHeld, StatusBadge } from './status.tsx';
 import { Picture } from './thumb.tsx';
@@ -58,6 +58,7 @@ function Details({ target: t }: { target: TargetDto }) {
   const edit = useEditPost();
   const { data: post } = usePost(t.postId);
   const platform = PLATFORM_NAME[t.platform];
+  const studio = studioUrl(t);
   const siblings = post?.targets.filter((s) => s.id !== t.id) ?? [];
   const waiting = t.scheduledAt && ['scheduled', 'processing', 'uploading'].includes(t.status) ? Date.parse(t.scheduledAt) - now : null;
   // A long video is sideways. A short one on YouTube is a Short, whose sideways preview has bars left and right.
@@ -156,11 +157,20 @@ function Details({ target: t }: { target: TargetDto }) {
           {t.status === 'published' && <PostResults key={t.id} target={t} />}
 
           {t.publishedUrl ? (
-            <Button asChild className="w-full">
-              <a href={t.publishedUrl} target="_blank" rel="noreferrer">
-                <ExternalLink /> Open on {platform}
-              </a>
-            </Button>
+            <div className="flex gap-2">
+              <Button asChild className="flex-1">
+                <a href={t.publishedUrl} target="_blank" rel="noreferrer">
+                  <ExternalLink /> Open on {platform}
+                </a>
+              </Button>
+              {studio && (
+                <Button asChild className="flex-1">
+                  <a href={studio} target="_blank" rel="noreferrer">
+                    <ChartColumn /> YouTube Studio
+                  </a>
+                </Button>
+              )}
+            </div>
           ) : can.addLink(t) ? (
             <Button className="w-full" onClick={() => dialog('posted', t)}>
               <Link2 /> Add its link
