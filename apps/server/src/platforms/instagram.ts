@@ -8,15 +8,11 @@ import {
   type PlatformClient,
   type PublishContext,
   type StepResult,
-  type TokenSet,
   type TokenSource,
 } from './types.ts';
 
-const SCOPES = {
-  basic: 'instagram_business_basic',
-  publish: 'instagram_business_content_publish',
-  insights: 'instagram_business_manage_insights',
-};
+/** Asked for by the login configuration in the Meta dashboard. The sign-in link only names that configuration. */
+const SCOPES = { basic: 'instagram_basic', publish: 'instagram_content_publish' };
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 /** Instagram discards an unpublished container after 24 hours. We stop trusting it a little earlier. */
@@ -74,7 +70,7 @@ export function toInstagramError(res: HttpResult, now: Date): PublishError {
       ...base,
       accountStatus: 'publishing_unavailable',
     });
-  if (res.status === 429 || [4, 17, 32, 613].includes(error.code ?? 0))
+  if (res.status === 429 || [4, 17, 32, 613, 80002].includes(error.code ?? 0))
     return new PublishError('rate_limited', 'Instagram asked us to slow down. Trying again shortly.', {
       ...base,
       retryable: true,
@@ -103,9 +99,9 @@ interface MediaNode {
   comments_count?: number;
 }
 
-export function createInstagram(cfg: { appId: string; appSecret: string; version: string; endpoints: Endpoints }) {
+export function createInstagram(cfg: { appId: string; appSecret: string; configId: string; version: string; endpoints: Endpoints }) {
   const { endpoints: at } = cfg;
-  const graph = `${at.instagramGraph}/${cfg.version}`;
+  const graph = `${at.metaGraph}/${cfg.version}`;
 
   async function call<T>(token: TokenSource, path: string, init: RequestInit = {}): Promise<T> {
     let res: HttpResult;
@@ -235,88 +231,97 @@ export function createInstagram(cfg: { appId: string; appSecret: string; version
 
   // ── Connection ────────────────────────────────────────────────────
 
-  async function longLived(path: string, params: Record<string, string>): Promise<{ access_token: string; expires_in: number }> {
-    const res = await request(`${at.instagramGraph}/${path}?${new URLSearchParams(params)}`).catch((err) => Promise.reject(offline(err)));
-    if (res.status !== 200) throw toInstagramError(res, new Date());
-    return res.body as { access_token: string; expires_in: number };
+  async function setup<T>(path: string, params: Record<string, string>): Promise<T> {
+    const res = await request(`${graph}/${path}?${new URLSearchParams(params)}`).catch((err) => Promise.reject(offline(err)));
+    if (res.status === 200) return res.body as T;
+    const reason = (res.body as { error?: GraphError } | null)?.error?.message;
+    throw new PublishError('oauth_failed', `Meta did not accept the sign-in. ${reason ? `It says: ${reason}` : 'Please try connecting again.'}`, {
+      httpStatus: res.status,
+      response: res.body,
+    });
   }
-  const tokenSet = (t: { access_token: string; expires_in: number }, scopes: string[]): TokenSet => ({
-    accessToken: t.access_token,
-    refreshToken: null,
-    expiresAt: new Date(Date.now() + t.expires_in * 1000),
-    scopes,
-  });
+
+  interface TokenFacts {
+    scopes?: string[];
+    /** Seconds since 1970, or 0 for a token that does not expire. */
+    expires_at?: number;
+    granular_scopes?: Array<{ scope: string; target_ids?: string[] }>;
+  }
+  const inspect = async (token: string) =>
+    (await setup<{ data?: TokenFacts }>('debug_token', { input_token: token, access_token: `${cfg.appId}|${cfg.appSecret}` })).data ?? {};
+
+  /** The accounts ticked on Meta's screen. The token itself belongs to Meta's system user, not to one account. */
+  async function sharedAccounts(token: TokenSource): Promise<string[]> {
+    const { data = [] } = await call<{ data?: Array<{ id: string }> }>(token, 'me/assigned_instagram_accounts?fields=id&limit=100');
+    if (data.length) return data.map((a) => String(a.id));
+    // This list has been seen empty for accounts the token can read. The token's own details name them too.
+    const { granular_scopes: scopes = [] } = await inspect(await token());
+    return scopes.find((s) => s.scope === SCOPES.basic)?.target_ids?.map(String) ?? [];
+  }
 
   const client = {
     platform: 'instagram' as const,
 
     authorizeUrl: ({ state, redirectUri }) =>
-      `${at.instagramAuth}?${new URLSearchParams({
+      `${at.metaDialog}?${new URLSearchParams({
         client_id: cfg.appId,
+        config_id: cfg.configId,
         redirect_uri: redirectUri,
         response_type: 'code',
-        scope: Object.values(SCOPES).join(','),
-        // Ask for a login every time, so the second account can be chosen.
-        force_reauth: 'true',
+        prompt: 'login',
         state,
       })}`,
 
     async exchangeCode({ code, redirectUri }) {
-      const res = await request(
-        at.instagramToken,
-        form({
-          client_id: cfg.appId,
-          client_secret: cfg.appSecret,
-          grant_type: 'authorization_code',
-          redirect_uri: redirectUri,
-          code: code.replace(/#_$/, ''),
-        }),
-      ).catch((err) => Promise.reject(offline(err)));
-      type Short = { access_token: string; permissions?: string | string[] };
-      const body = res.body as (Short & { data?: Short[] }) | null;
-      const short = body?.data?.[0] ?? body;
-      if (res.status !== 200 || !short?.access_token)
-        throw new PublishError('oauth_failed', 'Instagram did not accept the sign-in. Please try connecting again.', { httpStatus: res.status, response: res.body });
-      const scopes = typeof short.permissions === 'string' ? short.permissions.split(',') : (short.permissions ?? Object.values(SCOPES));
-      const long = await longLived('access_token', {
-        grant_type: 'ig_exchange_token',
+      const { access_token: accessToken } = await setup<{ access_token: string }>('oauth/access_token', {
+        client_id: cfg.appId,
         client_secret: cfg.appSecret,
-        access_token: short.access_token,
+        redirect_uri: redirectUri,
+        code,
       });
-      return tokenSet(long, scopes.map((s) => s.trim()));
+      const { scopes = [], expires_at: expires } = await inspect(accessToken);
+      return { accessToken, refreshToken: null, expiresAt: expires ? new Date(expires * 1000) : null, scopes };
     },
 
-    async refresh({ accessToken }) {
-      return tokenSet(await longLived('refresh_access_token', { grant_type: 'ig_refresh_token', access_token: accessToken }), []);
-    },
-
-    // Instagram has no revoke call for this login. Deleting our copy of the token is what disconnects it.
+    // One sign-in can serve both accounts, and taking it back would cut off the other one too.
+    // Deleting our copy of the token is what disconnects this account.
     async revoke() {},
 
-    missingScopes: (granted) => [SCOPES.basic, SCOPES.publish].filter((s) => !granted.includes(s)),
+    missingScopes: (granted) => Object.values(SCOPES).filter((s) => !granted.includes(s)),
 
-    async profile(token) {
-      const me = await call<{
-        user_id: string;
-        username: string;
-        name?: string;
-        account_type?: string;
-        profile_picture_url?: string;
-        followers_count?: number;
-      }>(token, 'me?fields=user_id,username,name,account_type,profile_picture_url,followers_count');
-      const type = (me.account_type ?? '').toUpperCase();
+    async profile(token, { id: known, taken }) {
+      let id = known;
+      if (taken) {
+        const shared = await sharedAccounts(token);
+        if (!shared.length)
+          throw new PublishError(
+            'no_account_shared',
+            'Meta did not share any Instagram account with this app. Check that the account is professional and belongs to your business portfolio, then connect again and tick it.',
+          );
+        id = shared.find((x) => x === known) ?? shared.find((x) => !taken.includes(x)) ?? shared[0]!;
+      }
+      const me = await call<{ username: string; name?: string; profile_picture_url?: string; followers_count?: number }>(
+        token,
+        `${id}?fields=username,name,profile_picture_url,followers_count`,
+      ).catch((err: unknown) => {
+        if (err instanceof PublishError && err.code === 'rejected')
+          throw new PublishError('account_not_shared', 'Meta no longer shares this Instagram account with the app. Reconnect it, and tick every account on Meta’s screen.', {
+            httpStatus: err.httpStatus,
+            response: err.response,
+            accountStatus: 'reauth_required',
+          });
+        throw err;
+      });
       return {
-        platformAccountId: String(me.user_id),
+        platformAccountId: id!,
         name: me.name || me.username,
         username: `@${me.username}`,
         avatarUrl: me.profile_picture_url ?? null,
         profileUrl: `https://www.instagram.com/${me.username}/`,
-        accountType: type === 'BUSINESS' ? 'Business account' : type === 'PERSONAL' ? 'Personal account' : 'Creator account',
+        // Meta shares no other kind here.
+        accountType: 'Professional account',
         followersCount: me.followers_count ?? null,
-        publishBlocker:
-          type === 'PERSONAL'
-            ? 'Instagram only lets professional accounts publish through its API. Switch this account to Creator or Business in the Instagram app, then reconnect.'
-            : null,
+        publishBlocker: null,
         metadata: {},
       };
     },

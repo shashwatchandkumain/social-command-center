@@ -41,8 +41,9 @@ export function createApp(config: Config, overrides: Partial<App> = {}): App {
       : null,
     instagram: instagramReady
       ? createInstagram({
-          appId: config.INSTAGRAM_APP_ID ?? 'sandbox',
-          appSecret: config.INSTAGRAM_APP_SECRET ?? 'sandbox',
+          appId: config.META_APP_ID ?? 'sandbox',
+          appSecret: config.META_APP_SECRET ?? 'sandbox',
+          configId: config.META_CONFIG_ID ?? 'sandbox',
           version: config.META_GRAPH_VERSION,
           endpoints: at,
         })
@@ -60,7 +61,7 @@ export function platformClient(app: App, platform: Platform): PlatformClient {
   if (!client) {
     const name = platform === 'youtube' ? 'YouTube' : 'Instagram';
     const missing = platform === 'youtube' ? app.config.youtubeMissing : app.config.instagramMissing;
-    throw invalid('platform_not_configured', `${name} API credentials are not set up yet. Add ${missing.join(' and ')} to the server.`, { missing });
+    throw invalid('platform_not_configured', `${name} API credentials are not set up yet. Add ${missing.join(', ')} to the server.`, { missing });
   }
   return client;
 }

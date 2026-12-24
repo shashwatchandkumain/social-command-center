@@ -28,10 +28,10 @@ export function OAuthCallback() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    const [code, state, denied] = [params.get('code'), params.get('state'), params.get('error')];
+    const [code, state, denied] = [params.get('code'), params.get('state'), params.get('error') ?? params.get('error_code')];
     // The code is single-use and short-lived, but it still has no business in the browser history.
     window.history.replaceState(null, '', window.location.pathname);
-    if (denied) return setError(denied === 'access_denied' ? `You cancelled on the ${name} screen, so nothing was connected.` : `${name} answered with an error: ${params.get('error_description') ?? denied}`);
+    if (denied) return setError(denied === 'access_denied' ? `You cancelled on the ${name} screen, so nothing was connected.` : `${name} answered with an error: ${params.get('error_description') ?? params.get('error_message') ?? denied}`);
     if (!code || !state) return setError('This page only works as part of connecting an account.');
     api
       .post<{ name: string; status: AccountStatus; statusReason: string | null }>(`/oauth/${platform}/complete`, { code, state })

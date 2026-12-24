@@ -5,7 +5,6 @@ import { PublishError, type TokenSet, type TokenSource } from '../platforms/type
 import type { Platform } from '@scc/shared';
 
 const MINUTE = 60_000;
-const DAY = 24 * 60 * MINUTE;
 
 export async function storeTokens(app: App, sql: Db, accountId: string, userId: string, tokens: TokenSet): Promise<void> {
   await sql`
@@ -42,39 +41,28 @@ export function tokenSource(app: App, account: { id: string; userId: string; pla
     const client = platformClient(app, account.platform);
     return app.sql.begin(async (sql) => {
       const [row] = await sql`
-        select access_token_enc, refresh_token_enc, access_expires_at, last_refreshed_at
+        select access_token_enc, refresh_token_enc, access_expires_at
         from scc.oauth_tokens where account_id = ${account.id} for update`;
       if (!row)
         throw new PublishError('not_connected', `This ${name} account is not connected. Reconnect it to publish.`, { accountStatus: 'reauth_required' });
       const accessToken = app.vault.decrypt(row.accessTokenEnc, account.id);
       const now = app.now().getTime();
       const expiresAt: number = row.accessExpiresAt?.getTime() ?? Infinity;
-      const age = now - row.lastRefreshedAt.getTime();
-
-      let due: boolean;
-      if (account.platform === 'youtube') {
-        // `force` means the platform just rejected `last`. If another job already replaced it, use the new one.
-        due = expiresAt - now < 5 * MINUTE || (force && accessToken === last);
-      } else {
+      if (!client.refresh) {
         if (expiresAt <= now)
-          throw new PublishError('auth_expired', 'Instagram connection expired. Reconnect your account.', { accountStatus: 'token_expired' });
-        // Instagram tokens last 60 days and can be extended once they are a day old. Weekly keeps a wide margin.
-        due = age > 7 * DAY;
+          throw new PublishError('auth_expired', `${name} connection expired. Reconnect your account.`, { accountStatus: 'token_expired' });
+        return accessToken;
       }
+      // `force` means the platform just rejected `last`. If another job already replaced it, use the new one.
+      const due = expiresAt - now < 5 * MINUTE || (force && accessToken === last);
       if (!due) return (last = accessToken);
 
-      try {
-        const next = await client.refresh({
-          accessToken,
-          refreshToken: row.refreshTokenEnc ? app.vault.decrypt(row.refreshTokenEnc, account.id) : null,
-        });
-        await storeTokens(app, sql, account.id, account.userId, next);
-        return (last = next.accessToken);
-      } catch (err) {
-        // An early renewal can fail harmlessly while the current token still works.
-        if (account.platform === 'instagram' && err instanceof PublishError && err.retryable) return (last = accessToken);
-        throw err;
-      }
+      const next = await client.refresh({
+        accessToken,
+        refreshToken: row.refreshTokenEnc ? app.vault.decrypt(row.refreshTokenEnc, account.id) : null,
+      });
+      await storeTokens(app, sql, account.id, account.userId, next);
+      return (last = next.accessToken);
     });
   };
 }

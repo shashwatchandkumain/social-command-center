@@ -117,7 +117,10 @@ export async function completeConnect(
       codeVerifier: app.vault.decrypt(pending.codeVerifierEnc, account.id),
     });
     const { accessToken } = tokens;
-    profile = await client.profile(async () => accessToken);
+    const others = await app.sql`
+      select platform_account_id as id from scc.social_accounts
+      where user_id = ${userId} and platform = ${platform} and platform_account_id is not null and id <> ${account.id}`;
+    profile = await client.profile(async () => accessToken, { id: account.platformAccountId, taken: others.map((o) => o.id as string) });
   } catch (err) {
     if (err instanceof PublishError) {
       await writeLog(app.sql, { userId, accountId: account.id, level: 'error', event: 'connect_failed', message: err.message, httpStatus: err.httpStatus, response: err.response });
@@ -134,7 +137,7 @@ export async function completeConnect(
   if (other)
     throw conflict(
       'already_connected',
-      `${profile.name} is already connected as “${other.label}”. ${platform === 'youtube' ? 'On the Google screen, choose the other account or brand channel.' : 'Log in to Instagram with the other account.'}`,
+      `${profile.name} is already connected as “${other.label}”. ${platform === 'youtube' ? 'On the Google screen, choose the other account or brand channel.' : 'On Meta’s screen, tick the other account as well.'}`,
     );
 
   if (account.platformAccountId && account.platformAccountId !== profile.platformAccountId) {
@@ -196,7 +199,7 @@ export async function checkAccount(app: App, userId: string, id: string): Promis
   const account = await getAccount(app.sql, userId, id);
   if (account.status === 'disconnected') return 'disconnected';
   try {
-    const profile = await platformClient(app, account.platform).profile(tokenSource(app, account));
+    const profile = await platformClient(app, account.platform).profile(tokenSource(app, account), { id: account.platformAccountId });
     await saveProfile(app.sql, id, profile);
     const [row] = await app.sql`select scopes from scc.oauth_tokens where account_id = ${id}`;
     const canPublish = !profile.publishBlocker && platformClient(app, account.platform).missingScopes(row?.scopes ?? []).length === 0;

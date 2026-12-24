@@ -45,7 +45,7 @@ export default function Accounts() {
             </section>
           ))}
           <p className="max-w-2xl text-xs leading-relaxed text-faint">
-            You sign in on Google’s and Instagram’s own pages. This app never sees your passwords, and access keys are stored encrypted on the server. To connect a second YouTube channel, pick the other Google account or brand channel when Google asks. Instagram asks you to log in again each time, so you can switch accounts.
+            You sign in on Google’s and Instagram’s own pages. This app never sees your passwords, and access keys are stored encrypted on the server. To connect a second YouTube channel, pick the other Google account or brand channel when Google asks. For Instagram, Meta shows all your accounts at once: tick both of them each time, and every slot takes its own.
           </p>
         </div>
       )}

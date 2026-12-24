@@ -64,8 +64,10 @@ const schema = z.object({
 
   GOOGLE_CLIENT_ID: optional,
   GOOGLE_CLIENT_SECRET: optional,
-  INSTAGRAM_APP_ID: optional,
-  INSTAGRAM_APP_SECRET: optional,
+  META_APP_ID: optional,
+  META_APP_SECRET: optional,
+  /** The Unified Login configuration, which holds the permissions. */
+  META_CONFIG_ID: optional,
   META_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v27.0'),
 
   /** `embedded` runs the scheduler inside the API process; `separate` expects a worker service. */
@@ -117,7 +119,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
       sandbox: Boolean(e.SANDBOX_PLATFORM_URL),
       storageMissing: missing('S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'),
       youtubeMissing: missing('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'),
-      instagramMissing: missing('INSTAGRAM_APP_ID', 'INSTAGRAM_APP_SECRET'),
+      instagramMissing: missing('META_APP_ID', 'META_CONFIG_ID', 'META_APP_SECRET'),
     },
   };
 }

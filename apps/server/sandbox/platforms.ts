@@ -71,7 +71,9 @@ export interface FaultPlan {
 export interface FakeState {
   now: () => number;
   channels: Identity[];
-  profiles: Array<Identity & { accountType: string }>;
+  profiles: Identity[];
+  /** Meta sometimes answers with an empty list of accounts, although the token can read them. */
+  hideAssigned: boolean;
   /** Which identity the next consent screen signs in as. */
   nextChannel: number;
   nextProfile: number;
@@ -114,11 +116,12 @@ export function createFakeState(over: Partial<FakeState> = {}): FakeState {
       { id: 'UC_sandbox_channel_two', name: 'Sandbox Channel Two', handle: '@sandboxtwo' },
     ],
     profiles: [
-      { id: '17841400000000001', name: 'Sandbox Profile One', handle: 'sandbox.one', accountType: 'BUSINESS' },
-      { id: '17841400000000002', name: 'Sandbox Profile Two', handle: 'sandbox.two', accountType: 'MEDIA_CREATOR' },
+      { id: '17841400000000001', name: 'Sandbox Profile One', handle: 'sandbox.one' },
+      { id: '17841400000000002', name: 'Sandbox Profile Two', handle: 'sandbox.two' },
     ],
     nextChannel: 0,
     nextProfile: 0,
+    hideAssigned: false,
     scopes: null,
     videos: new Map(),
     sessions: new Map(),
@@ -187,7 +190,7 @@ export function createFakePlatforms(s: FakeState): Express {
     return `<!doctype html><title>Sandbox</title><body style="font:16px system-ui;padding:40px"><h1>${title}</h1><p><b>Sandbox simulator.</b> This is not a real sign-in page.</p>${links}</body>`;
   };
   app.get('/google/auth', (req, res) => void res.send(consent('Choose a sandbox YouTube channel', s.channels, req)));
-  app.get('/instagram/oauth/authorize', (req, res) => void res.send(consent('Choose a sandbox Instagram account', s.profiles, req)));
+  app.get('/facebook/dialog/oauth', (req, res) => void res.send(consent('Choose a sandbox Instagram account', s.profiles, req)));
 
   // ── Google ──
   app.post('/google/token', (req, res) => {
@@ -371,26 +374,31 @@ export function createFakePlatforms(s: FakeState): Express {
   app.get('/youtubereporting/v1/media/:i', (req, res) => void (yt(req, res) && res.type('text/csv').send(s.audience.reach[Number(req.params.i)]!.csv)));
 
   // ── Instagram ──
-  app.post('/instagram/oauth/access_token', (req, res) => {
-    const code = (req.body as { code: string }).code;
-    const p = s.profiles[/^\d\./.test(code) ? Number(code[0]) : s.nextProfile]!;
-    res.json({ data: [{ access_token: issue(p.id, 3600), user_id: p.id, permissions: s.scopes ?? 'instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights' }] });
-  });
-  app.get(['/graph/access_token', '/graph/refresh_access_token'], (req, res) => {
-    const id = who(req);
-    if (!id) return void res.status(400).json(mError(190, 'Error validating access token: Session has expired', 463));
-    res.json({ access_token: issue(id, 60 * 24 * 3600), token_type: 'bearer', expires_in: 60 * 24 * 3600 });
-  });
-
   const g = express.Router({ mergeParams: true });
   app.use('/graph/:version', g);
+  /** The accounts a token may touch. */
+  const shared = (subject: string | null | undefined) => (subject ?? '').split(',').filter(Boolean);
+  g.get('/oauth/access_token', (req, res) => {
+    const { code = '', client_secret: secret, redirect_uri: back } = req.query as Record<string, string>;
+    if (!secret || !back) return void res.status(400).json(mError(100, 'Missing client_secret or redirect_uri parameter.'));
+    // On Meta's screen the person can tick several accounts, and one token then serves them all.
+    const picked = code.startsWith('all') ? s.profiles : [s.profiles[/^\d\./.test(code) ? Number(code[0]) : s.nextProfile]!];
+    res.json({ access_token: issue(picked.map((p) => p.id).join(','), 10 * 365 * 24 * 3600), token_type: 'bearer' });
+  });
+  g.get('/debug_token', (req, res) => {
+    const token = s.tokens.get(String(req.query.input_token));
+    if (!token || !String(req.query.access_token).includes('|')) return void res.status(400).json(mError(190, 'Invalid OAuth access token.'));
+    const scopes = (s.scopes ?? 'instagram_basic,instagram_content_publish,instagram_manage_insights').split(',');
+    res.json({ data: { type: 'SYSTEM_USER', is_valid: true, expires_at: 0, scopes, granular_scopes: scopes.map((scope) => ({ scope, target_ids: shared(token.subject) })) } });
+  });
   g.use((req, res, next) => {
     if (who(req)) return next();
     res.status(400).json(mError(190, 'Error validating access token: Session has expired', 463));
   });
-  g.get('/me', (req, res) => {
-    const p = s.profiles.find((x) => x.id === who(req))!;
-    res.json({ user_id: p.id, username: p.handle, name: p.name, account_type: p.accountType, followers_count: s.audience.followers });
+  g.get('/me/assigned_instagram_accounts', (req, res) => void res.json({ data: s.hideAssigned ? [] : shared(who(req)).map((id) => ({ id })) }));
+  g.param('user', (req, res, next, id: string) => {
+    if (shared(who(req)).includes(id)) return next();
+    res.status(400).json(mError(100, `Unsupported request. Object with ID '${id}' does not exist or cannot be loaded due to missing permissions.`, 33));
   });
   g.get('/:user/content_publishing_limit', (_req, res) => void res.json({ data: [{ quota_usage: s.igQuotaUsed, config: { quota_total: 100, quota_duration: 86400 } }] }));
   g.post('/:user/media', async (req, res) => {
@@ -458,7 +466,7 @@ export function createFakePlatforms(s: FakeState): Express {
     const mine = s.posts.filter((p) => p.userId === req.params.user && (p.type === 'STORIES') === stories).reverse();
     const start = Number(req.query.after ?? 0);
     const end = start + Number(req.query.limit ?? 25);
-    res.json({ data: mine.slice(start, end).map(node), paging: { cursors: { after: String(end) }, ...(mine.length > end ? { next: 'https://graph.instagram.com/next' } : {}) } });
+    res.json({ data: mine.slice(start, end).map(node), paging: { cursors: { after: String(end) }, ...(mine.length > end ? { next: 'https://graph.facebook.com/next' } : {}) } });
   });
   g.get('/:id/insights', (req, res) => {
     const p = s.posts.find((x) => x.id === req.params.id);
@@ -475,6 +483,8 @@ export function createFakePlatforms(s: FakeState): Express {
       settle(c);
       return void res.json({ id: c.id, status_code: c.status, status: c.statusText });
     }
+    const account = s.profiles.find((x) => x.id === req.params.id && shared(who(req)).includes(x.id));
+    if (account) return void res.json({ id: account.id, username: account.handle, name: account.name, followers_count: s.audience.followers });
     const p = s.posts.find((x) => x.id === req.params.id);
     if (!p) return void res.status(400).json(mError(100, 'Unsupported get request.'));
     res.json(node(p));

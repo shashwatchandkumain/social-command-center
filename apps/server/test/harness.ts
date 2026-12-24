@@ -210,7 +210,7 @@ export async function createHarness(): Promise<Harness> {
 }
 
 /** Connects a slot through the real OAuth code path. */
-export async function connect(_h: Harness, c: Client, platform: 'youtube' | 'instagram', slot: 1 | 2, identity: number = slot - 1): Promise<AccountDto> {
+export async function connect(_h: Harness, c: Client, platform: 'youtube' | 'instagram', slot: 1 | 2, identity: number | 'all' = slot - 1): Promise<AccountDto> {
   const account = (await c.get<AccountDto[]>('/accounts')).find((a) => a.platform === platform && a.slot === slot)!;
   const { url } = await c.post<{ url: string }>(`/accounts/${account.id}/connect`);
   const state = new URL(url).searchParams.get('state')!;

@@ -34,7 +34,7 @@ export async function runSyncJob(app: App, job: Job): Promise<void> {
   const token = tokenSource(app, account);
 
   try {
-    const profile = await client.profile(token);
+    const profile = await client.profile(token, { id: account.platformAccountId });
     await saveProfile(sql, account.id, profile);
     const all = !account.historyReadAt || app.now().getTime() - account.historyReadAt.getTime() > ALL_POSTS_EVERY;
     const held = await sql`select platform_post_id from scc.post_targets where account_id = ${account.id} and status = 'scheduled' and platform_post_id is not null`;

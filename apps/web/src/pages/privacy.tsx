@@ -38,8 +38,8 @@ export default function Privacy() {
       </Part>
       <Part title="Removing access and data">
         <List>
-          <li>Disconnecting an account under Accounts withdraws the app’s access and deletes its keys. Posts and numbers collected so far stay in the calendar.</li>
-          <li>Access can also be withdrawn in the <Out href="https://myaccount.google.com/connections">Google Account settings</Out>, or in Instagram under Website permissions.</li>
+          <li>Disconnecting an account under Accounts deletes its keys here, and for YouTube also withdraws them at Google. Posts and numbers collected so far stay in the calendar.</li>
+          <li>Access can also be withdrawn in the <Out href="https://myaccount.google.com/connections">Google Account settings</Out>, or for Instagram in Meta Business settings under Connected apps.</li>
           <li>To have everything deleted, write to the contact address below. All data goes with the user account.</li>
         </List>
       </Part>

@@ -20,7 +20,7 @@ cp .env.example .env        # fill in the App and Supabase parts
 npm run keygen              # paste the result into TOKEN_ENCRYPTION_KEY
 ```
 
-In `.env`, uncomment `SANDBOX_PLATFORM_URL` and put any text in the four `GOOGLE_…` and `INSTAGRAM_…` values. Then:
+In `.env`, uncomment `SANDBOX_PLATFORM_URL` and put any text in the `GOOGLE_…`, `META_APP_…` and `META_CONFIG_ID` values. Then:
 
 ```bash
 npm run sandbox             # terminal 1: the stand-in platforms

@@ -154,12 +154,13 @@ export interface PlatformClient {
   readonly platform: Platform;
   authorizeUrl(input: { state: string; redirectUri: string; codeChallenge: string }): string;
   exchangeCode(input: { code: string; redirectUri: string; codeVerifier: string }): Promise<TokenSet>;
-  /** Null when this kind of token cannot be refreshed. */
-  refresh(tokens: { accessToken: string; refreshToken: string | null }): Promise<TokenSet>;
+  /** Left out when this kind of token cannot be renewed, only replaced by signing in again. */
+  refresh?(tokens: { accessToken: string; refreshToken: string | null }): Promise<TokenSet>;
   revoke(tokens: { accessToken: string; refreshToken: string | null }): Promise<void>;
   /** Scopes that must be present, or publishing is impossible. */
   missingScopes(granted: string[]): string[];
-  profile(token: TokenSource): Promise<ProfileInfo>;
+  /** `taken` is given while connecting, when one sign-in may offer several accounts: the ones other slots already have. */
+  profile(token: TokenSource, account: { id: string | null; taken?: string[] }): Promise<ProfileInfo>;
   publish(ctx: PublishContext): Promise<StepResult>;
   history(token: TokenSource, profile: { platformAccountId: string; metadata: Record<string, unknown> }, want: HistoryRequest): Promise<HistoryItem[]>;
   daily(token: TokenSource, platformAccountId: string, from: string, to: string): Promise<DailyMetrics[]>;

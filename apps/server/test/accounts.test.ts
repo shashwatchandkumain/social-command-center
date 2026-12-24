@@ -27,7 +27,9 @@ describe('connecting accounts', () => {
     expect(url.searchParams.get('state')!.length).toBeGreaterThan(30);
     const ig = await slot('instagram', 1);
     const igUrl = new URL((await h.alice.post(`/accounts/${ig.id}/connect`)).url);
-    expect(igUrl.searchParams.get('scope')).toContain('instagram_business_content_publish');
+    expect(igUrl.searchParams.get('config_id')).toBe('sandbox');
+    expect(igUrl.searchParams.get('state')!.length).toBeGreaterThan(30);
+    expect(igUrl.search).not.toContain('secret');
   });
 
   it('connects two channels and two profiles independently', async () => {
@@ -43,7 +45,7 @@ describe('connecting accounts', () => {
       ['connected', 'Sandbox Profile One'],
       ['connected', 'Sandbox Profile Two'],
     ]);
-    expect(i1.tokenExpiresAt).not.toBeNull();
+    expect(i1.tokenExpiresAt).toBeNull();
     expect(y1.tokenExpiresAt).toBeNull();
   });
 
@@ -63,12 +65,38 @@ describe('connecting accounts', () => {
   });
 
   it('says so when a permission was left out', async () => {
-    h.fake.scopes = 'instagram_business_basic';
+    h.fake.scopes = 'instagram_basic';
     const account = await connect(h, h.alice, 'instagram', 2);
     expect(account).toMatchObject({ status: 'publishing_unavailable' });
     expect(account.statusReason).toContain('tick every permission');
     h.fake.scopes = null;
     expect((await connect(h, h.alice, 'instagram', 2)).status).toBe('connected');
+  });
+
+  it('gives each slot its own account when one Meta sign-in shares both', async () => {
+    // Reconnecting keeps the account a slot already has.
+    expect((await connect(h, h.alice, 'instagram', 2, 'all')).name).toBe('Sandbox Profile Two');
+    expect((await connect(h, h.alice, 'instagram', 1, 'all')).name).toBe('Sandbox Profile One');
+    // New slots take what is still free, also when Meta leaves its list of accounts empty.
+    h.fake.hideAssigned = true;
+    expect((await connect(h, h.bob, 'instagram', 1, 'all')).name).toBe('Sandbox Profile One');
+    expect((await connect(h, h.bob, 'instagram', 2, 'all')).name).toBe('Sandbox Profile Two');
+    h.fake.hideAssigned = false;
+    await expect(connect(h, h.alice, 'instagram', 2, 0)).rejects.toMatchObject({ code: 'already_connected', message: expect.stringContaining('tick the other account') });
+    const bobs = (await h.bob.get<AccountDto[]>('/accounts')).filter((a) => a.platform === 'instagram');
+    for (const a of bobs) await h.bob.post(`/accounts/${a.id}/disconnect`);
+  });
+
+  it('asks to reconnect when Meta stops sharing an account', async () => {
+    const ig = await slot('instagram', 2);
+    const [mine] = [...h.fake.tokens.values()].filter((t) => t.subject.includes(h.fake.profiles[1]!.id));
+    const before = [...h.fake.tokens.values()].map((t) => [t, t.subject] as const);
+    expect(mine).toBeDefined();
+    for (const [t] of before) if (t.subject.includes(',')) t.subject = h.fake.profiles[0]!.id;
+    await h.alice.post(`/accounts/${ig.id}/check`);
+    expect(await slot('instagram', 2)).toMatchObject({ status: 'reauth_required', statusReason: expect.stringContaining('no longer shares') });
+    for (const [t, subject] of before) t.subject = subject;
+    expect((await connect(h, h.alice, 'instagram', 2, 'all')).status).toBe('connected');
   });
 
   it('stores tokens encrypted', async () => {

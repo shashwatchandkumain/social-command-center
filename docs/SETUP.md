@@ -165,31 +165,41 @@ You do not need Google's verification for your own channels, which count towards
 
 This brings in up to 500 of your latest posts with their numbers. Instagram does not tell other apps what you have scheduled inside its own app or in Meta Business Suite, so plan those posts here yourself.
 
-Both accounts must be **professional** (Creator or Business). In the Instagram app: **Settings → Account type and tools**. A Facebook Page is not needed.
+Both accounts must be **professional** (Creator or Business: in the Instagram app, **Settings → Account type and tools**) and belong to one **business portfolio** at [business.facebook.com](https://business.facebook.com/settings). A Facebook Page is not needed.
+
+The app signs in with Meta's **Unified Login**, the only kind Meta offers to new apps.
 
 1. At [developers.facebook.com](https://developers.facebook.com/apps), create an app and choose the **Instagram** use case.
-2. Open **Instagram → API setup with Instagram login**. Copy the **Instagram app ID** and **Instagram app secret** from that page into `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`. They are different from the Meta app ID at the top of the dashboard, which is the most common mistake here.
-3. Make sure these permissions are in the app:
+2. Open **Instagram → API setup with Unified login** and create a configuration with these permissions:
 
    ```
-   instagram_business_basic
-   instagram_business_content_publish
-   instagram_business_manage_insights
+   instagram_basic
+   instagram_content_publish
+   instagram_manage_insights
    ```
 
-4. Under **Set up Instagram business login**, add the redirect URL, exactly:
+   If you can choose how long the token lasts, choose **Never**. Otherwise you have to connect again when it runs out.
+3. Add the redirect URL, exactly:
 
    ```
    https://YOUR-APP-ADDRESS/oauth/instagram/callback
    ```
 
    If Meta adds a slash at the end, remove it. If it refuses `http://localhost`, connect Instagram from the online address.
-5. Under **App roles → Roles**, add both accounts as **Instagram testers**. Then accept each invitation while signed in to that Instagram account on the web, at [instagram.com/accounts/manage_access](https://www.instagram.com/accounts/manage_access/) under **Tester invites**.
-6. Restart the server. In the app, open **Accounts** and connect each Instagram slot. Instagram asks you to sign in every time, so you can choose the other account for the second slot.
+4. Set these three on the server and restart it:
+
+   | Setting | Where it is |
+   |---|---|
+   | `META_APP_ID` | **App settings → Basic**, App ID |
+   | `META_CONFIG_ID` | The configuration from step 2 |
+   | `META_APP_SECRET` | **App settings → Basic**, App secret |
+
+5. If Meta says an account has no role in the app, add it under **App roles → Roles** as an **Instagram tester**, and accept the invitation while signed in to that account, at [instagram.com/accounts/manage_access](https://www.instagram.com/accounts/manage_access/) under **Tester invites**.
+6. In the app, open **Accounts** and connect each Instagram slot. **Tick both accounts on Meta's screen each time.** Each slot takes the one that is still free. Leaving one out can end the access of the slot that uses it.
 
 **App Review.** Meta's documentation says an app that only serves accounts you own or manage needs Standard Access only, which does not require App Review. If Meta still asks for more, the app shows Meta's message on the account or post.
 
-Connections last 60 days and are renewed automatically while the server runs.
+A connection lasts as long as the configuration says. If it ends, the account asks you to reconnect.
 
 ## 6. First plan
 
@@ -257,7 +267,8 @@ Google allows 100 uploads a day through the API by default. Custom thumbnails an
 | Uploads fail at once | Check the storage policy in step 7 |
 | Google: `redirect_uri_mismatch` | Compare the client's redirect URI with **Settings → System status**, letter by letter |
 | YouTube asks to reconnect every week | The Google app is still in *Testing*: step 4.5, then reconnect both channels |
-| Instagram: "Invalid platform app" or an invalid app ID | You used the Meta app ID instead of the Instagram app ID: step 5.2 |
+| Meta: "Invalid App ID" or an unknown configuration | `META_APP_ID` or `META_CONFIG_ID` is wrong: step 5.4 |
+| Meta did not share any Instagram account | The account is not professional or not in your business portfolio, or was not ticked: step 5 |
 | Instagram: the account has insufficient role | The tester invitation was not accepted: step 5.5 |
 | "Media URL is not accessible to Instagram" | Storage is on a private address, such as a local server |
 | The first page takes a minute | The free server was asleep: "Keeping a free server awake" in step 3 |

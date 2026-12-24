@@ -6,9 +6,8 @@ export interface Endpoints {
   youtubeUpload: string;
   youtubeAnalytics: string;
   youtubeReporting: string;
-  instagramAuth: string;
-  instagramToken: string;
-  instagramGraph: string;
+  metaDialog: string;
+  metaGraph: string;
 }
 
 const REAL: Endpoints = {
@@ -19,9 +18,8 @@ const REAL: Endpoints = {
   youtubeUpload: 'https://www.googleapis.com/upload/youtube/v3',
   youtubeAnalytics: 'https://youtubeanalytics.googleapis.com/v2',
   youtubeReporting: 'https://youtubereporting.googleapis.com/v1',
-  instagramAuth: 'https://www.instagram.com/oauth/authorize',
-  instagramToken: 'https://api.instagram.com/oauth/access_token',
-  instagramGraph: 'https://graph.instagram.com',
+  metaDialog: 'https://www.facebook.com/dialog/oauth',
+  metaGraph: 'https://graph.facebook.com',
 };
 
 /** The simulator mirrors the real paths, so the same client code runs against both. */
@@ -36,8 +34,7 @@ export function endpoints(sandboxUrl?: string): Endpoints {
     youtubeUpload: `${base}/upload/youtube/v3`,
     youtubeAnalytics: `${base}/youtubeanalytics/v2`,
     youtubeReporting: `${base}/youtubereporting/v1`,
-    instagramAuth: `${base}/instagram/oauth/authorize`,
-    instagramToken: `${base}/instagram/oauth/access_token`,
-    instagramGraph: `${base}/graph`,
+    metaDialog: `${base}/facebook/dialog/oauth`,
+    metaGraph: `${base}/graph`,
   };
 }
