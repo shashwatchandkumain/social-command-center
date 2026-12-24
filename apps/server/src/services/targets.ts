@@ -13,6 +13,7 @@ import type { Db } from '../db.ts';
 import { notFound } from '../lib/errors.ts';
 import type { PublishState } from '../platforms/types.ts';
 import { thumbnailLink } from './media.ts';
+import { toMetrics } from './metrics.ts';
 
 export interface TargetRow {
   id: string;
@@ -53,7 +54,8 @@ const viewColumns = (sql: Db) => sql`
   a.label as account_label, a.username as account_username, a.avatar_url as account_avatar_url, a.slot as account_slot,
   a.status as account_status, p.source, p.title as post_title, p.media_asset_id,
   m.kind as media_kind, m.duration_seconds::float8 as media_duration, m.poster_key as media_poster, m.storage_key as media_key,
-  c.poster_key as cover_poster, c.storage_key as cover_key, j.run_at as next_run_at, coalesce(j.attempts, 0) as attempts`;
+  c.poster_key as cover_poster, c.storage_key as cover_key, j.run_at as next_run_at, coalesce(j.attempts, 0) as attempts,
+  n.metrics, n.captured_at as metrics_at`;
 
 const viewFrom = (sql: Db) => sql`
   from scc.post_targets t
@@ -61,7 +63,10 @@ const viewFrom = (sql: Db) => sql`
   join scc.social_accounts a on a.id = t.account_id
   left join scc.media_assets m on m.id = p.media_asset_id
   left join scc.media_assets c on c.id = t.cover_asset_id
-  left join scc.scheduled_jobs j on j.target_id = t.id and j.status in ('pending', 'running')`;
+  left join scc.scheduled_jobs j on j.target_id = t.id and j.status in ('pending', 'running')
+  left join lateral (
+    select s.metrics, s.captured_at from scc.analytics_snapshots s where s.target_id = t.id order by s.metric_date desc limit 1
+  ) n on t.status = 'published'`;
 
 /** What a post is called in lists and messages. Instagram has no titles, so its caption speaks for it. */
 export function displayTitle(t: { platform: string; title: string; caption: string }, postTitle?: string | null): string {
@@ -117,6 +122,8 @@ export async function toTargetDto(app: App, r: ViewRow): Promise<TargetDto> {
     nextAttemptAt: inFlight || r.errorMessage ? (r.nextRunAt?.toISOString() ?? null) : null,
     attempts: r.attempts,
     warnings: r.warnings,
+    metrics: r.metrics ? toMetrics(r.metrics) : null,
+    metricsAt: r.metricsAt?.toISOString() ?? null,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   };
@@ -146,6 +153,9 @@ export async function listTargets(app: App, userId: string, q: TargetQuery): Pro
     scheduled_desc: sql`${when} desc nulls first`,
     published_desc: sql`t.published_at desc nulls last`,
     updated_desc: sql`t.updated_at desc`,
+    views_desc: sql`(n.metrics ->> 'views')::float8 desc nulls last, t.published_at desc`,
+    likes_desc: sql`(n.metrics ->> 'likes')::float8 desc nulls last, t.published_at desc`,
+    followers_desc: sql`(n.metrics ->> 'followers')::float8 desc nulls last, t.published_at desc`,
   }[q.sort];
   const [items, [count]] = await Promise.all([
     selectTargets(app, where, sql`order by ${order}, a.platform desc, a.slot, t.id limit ${q.limit} offset ${q.offset}`),

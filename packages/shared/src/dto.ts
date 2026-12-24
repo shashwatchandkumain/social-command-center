@@ -113,6 +113,9 @@ export interface TargetDto {
   nextAttemptAt: string | null;
   attempts: number;
   warnings: string[];
+  /** The latest numbers from the platform. Null until the first ones arrive. */
+  metrics: Metrics | null;
+  metricsAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -177,11 +180,19 @@ export interface Metrics {
   views: number | null;
   likes: number | null;
   comments: number | null;
-  subscribersGained: number | null;
-  reach: number | null;
-  interactions: number | null;
   shares: number | null;
   saves: number | null;
+  /** Instagram: how many accounts saw it. */
+  reach: number | null;
+  /** YouTube: how often the thumbnail was shown. */
+  impressions: number | null;
+  interactions: number | null;
+  /** Net change: gained minus lost. */
+  followers: number | null;
+  profileVisits: number | null;
+  watchMinutes: number | null;
+  avgViewSeconds: number | null;
+  avgViewPercent: number | null;
 }
 export type MetricKey = keyof Metrics;
 
@@ -194,7 +205,32 @@ export interface AnalyticsDto {
     lastSyncedAt: string | null;
   }>;
   daily: Array<{ date: string; accountId: string; metrics: Metrics }>;
-  topPosts: Array<{ target: TargetDto; metrics: Metrics; capturedAt: string }>;
+}
+
+/** The latest full days an account has reported, next to the same number of days before them. */
+export interface ResultsDto {
+  days: number;
+  accounts: Array<{
+    accountId: string;
+    platform: Platform;
+    from: string | null;
+    to: string | null;
+    now: Metrics;
+    /** Null while there is not enough history for a fair comparison. */
+    before: Metrics | null;
+    /** Set for numbers that only started being recorded partway through. */
+    since: { followers: string | null; impressions: string | null };
+    /** The middle value of recent posts. Null until there are enough of them. */
+    usualViews: number | null;
+    note: string | null;
+    lastSyncedAt: string | null;
+  }>;
+}
+export interface PostResultsDto {
+  /** Running totals, one entry per day on record. */
+  history: Array<{ date: string; metrics: Metrics }>;
+  /** How the whole account's followers moved on the day of posting and the next, when the platform gives no number for the post. */
+  accountFollowers: { change: number; complete: boolean } | null;
 }
 
 export interface TemplateDto extends TemplateInput {

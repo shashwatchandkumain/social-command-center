@@ -348,8 +348,8 @@ function BottomNav({ onMore }: { onMore: () => void }) {
           <Plus className="size-5" />
         </span>
       </Link>
-      <NavLink to="/queue" className={cell}>
-        <ListOrdered /> Queue
+      <NavLink to="/analytics" className={cell}>
+        <ChartColumn /> Analytics
       </NavLink>
       <button className={cell({ isActive: false })} onClick={onMore}>
         <MenuIcon /> More

@@ -1,4 +1,4 @@
-import { isYoutubeShort, type YoutubeMetadata } from '@scc/shared';
+import { isYoutubeShort, type Metrics, type YoutubeMetadata } from '@scc/shared';
 import { form, NetworkError, request, type HttpResult } from '../lib/http.ts';
 import type { Endpoints } from './endpoints.ts';
 import {
@@ -6,6 +6,7 @@ import {
   type HistoryItem,
   type PlatformClient,
   type PublishContext,
+  type ReachReport,
   type StepResult,
   type TokenSet,
   type TokenSource,
@@ -122,6 +123,23 @@ interface VideoResource {
   statistics?: { viewCount?: string; likeCount?: string; commentCount?: string };
 }
 
+const REACH_REPORT = 'channel_reach_basic_a1';
+/** YouTube's reporting days run from midnight to midnight in California. */
+const pacificDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+
+function readReach(csv: string): Record<string, number> {
+  const [head = '', ...lines] = csv.trim().split(/\r?\n/);
+  const columns = head.split(',');
+  const [video, shown] = [columns.indexOf('video_id'), columns.indexOf('video_thumbnail_impressions')];
+  if (video < 0 || shown < 0) throw new PublishError('rejected', 'YouTube changed the format of its reach report.');
+  const out: Record<string, number> = {};
+  for (const line of lines) {
+    const cells = line.split(',');
+    if (cells[video]) out[cells[video]] = (out[cells[video]] ?? 0) + Number(cells[shown]);
+  }
+  return out;
+}
+
 const count = (v: string | undefined): number | null => (v === undefined ? null : Number(v));
 
 export function createYoutube(cfg: { clientId: string; clientSecret: string; endpoints: Endpoints }) {
@@ -142,6 +160,53 @@ export function createYoutube(cfg: { clientId: string; clientSecret: string; end
     const res = await send(token, url, init);
     if (res.status >= 200 && res.status < 300) return res.body as T;
     throw toError(res, new Date());
+  }
+
+  /**
+   * Lifetime numbers that only YouTube Analytics has. It runs two or three days behind, so a new video
+   * is not in it yet. These are extras: when YouTube refuses them, the basic numbers still arrive.
+   */
+  async function videoReport(token: TokenSource, ids: string[], since: string | undefined): Promise<Map<string, Partial<Metrics>>> {
+    if (!ids.length || !since) return new Map();
+    const read = async (names: string[]) => {
+      const q = new URLSearchParams({
+        ids: 'channel==MINE',
+        startDate: new Date(Date.parse(since) - 24 * 60 * MINUTE).toISOString().slice(0, 10),
+        endDate: new Date().toISOString().slice(0, 10),
+        dimensions: 'video',
+        filters: `video==${ids.join(',')}`,
+        metrics: names.join(','),
+        sort: '-views',
+        maxResults: '200',
+      });
+      const { rows = [] } = await api<{ rows?: Array<[string, ...number[]]> }>(token, `${at.youtubeAnalytics}/reports?${q}`);
+      return new Map(
+        rows.map(([id, ...values]) => {
+          const n = Object.fromEntries(names.map((name, i) => [name, values[i]]));
+          return [
+            id,
+            {
+              shares: n.shares,
+              watchMinutes: n.estimatedMinutesWatched,
+              avgViewSeconds: n.averageViewDuration,
+              avgViewPercent: n.averageViewPercentage,
+              followers: n.subscribersGained! - (n.subscribersLost ?? 0),
+            },
+          ];
+        }),
+      );
+    };
+    const basic = ['views', 'estimatedMinutesWatched', 'subscribersGained'];
+    for (const names of [[...basic, 'subscribersLost', 'shares', 'averageViewDuration', 'averageViewPercentage'], basic]) {
+      try {
+        return await read(names);
+      } catch (err) {
+        if (!(err instanceof PublishError) || err.retryable || err.code === 'auth_expired') throw err;
+        // Only a refused combination of numbers is worth asking again with fewer.
+        if (err.code !== 'rejected') break;
+      }
+    }
+    return new Map();
   }
 
   const json = (method: string, body: unknown): RequestInit => ({
@@ -505,9 +570,9 @@ export function createYoutube(cfg: { clientId: string; clientSecret: string; end
       if (res.status !== 200) throw toError(res, new Date());
       const items = (res.body as { items?: Array<{ contentDetails: { videoId: string; videoPublishedAt?: string } }> }).items ?? [];
       const publishedAt = new Map(items.map((i) => [i.contentDetails.videoId, i.contentDetails.videoPublishedAt]));
-      const found = await videos(token, [...publishedAt.keys()], 'snippet,status,statistics');
+      const found = (await videos(token, [...publishedAt.keys()], 'snippet,status,statistics')).filter((v) => v.status?.privacyStatus !== 'private');
+      const extra = await videoReport(token, found.map((v) => v.id), [...publishedAt.values()].filter((v) => v !== undefined).sort()[0]);
       return found
-        .filter((v) => v.status?.privacyStatus !== 'private')
         .map((v): HistoryItem => {
           const t = v.snippet?.thumbnails;
           return {
@@ -521,6 +586,7 @@ export function createYoutube(cfg: { clientId: string; clientSecret: string; end
               views: count(v.statistics?.viewCount),
               likes: count(v.statistics?.likeCount),
               comments: count(v.statistics?.commentCount),
+              ...extra.get(v.id),
             },
           };
         });
@@ -531,15 +597,38 @@ export function createYoutube(cfg: { clientId: string; clientSecret: string; end
         ids: 'channel==MINE',
         startDate: from,
         endDate: to,
-        metrics: 'views,likes,comments,subscribersGained,shares',
+        metrics: 'views,likes,comments,shares,estimatedMinutesWatched,subscribersGained,subscribersLost',
         dimensions: 'day',
         sort: 'day',
       });
-      const res = await api<{ rows?: Array<[string, number, number, number, number, number]> }>(token, `${at.youtubeAnalytics}/reports?${q}`);
-      return (res.rows ?? []).map(([date, views, likes, comments, subscribersGained, shares]) => ({
+      const res = await api<{ rows?: Array<[string, number, number, number, number, number, number, number]> }>(token, `${at.youtubeAnalytics}/reports?${q}`);
+      return (res.rows ?? []).map(([date, views, likes, comments, shares, watchMinutes, gained, lost]) => ({
         date,
-        metrics: { views, likes, comments, subscribersGained, shares },
+        metrics: { views, likes, comments, shares, watchMinutes, followers: gained - lost },
       }));
+    },
+
+    async reachReports(token, after) {
+      const root = at.youtubeReporting;
+      const { jobs = [] } = await api<{ jobs?: Array<{ id: string; reportTypeId: string }> }>(token, `${root}/jobs`);
+      const job =
+        jobs.find((j) => j.reportTypeId === REACH_REPORT) ??
+        // Asking once makes YouTube prepare a file every day from now on. The first takes a day or two.
+        (await api<{ id: string }>(token, `${root}/jobs`, json('POST', { reportTypeId: REACH_REPORT, name: 'Social Command Center' })));
+      const out: ReachReport[] = [];
+      let pageToken: string | undefined;
+      do {
+        const q = new URLSearchParams({ pageSize: '100', ...(after ? { createdAfter: after.toISOString() } : {}), ...(pageToken ? { pageToken } : {}) });
+        const page = await api<{ reports?: Array<{ startTime: string; createTime: string; downloadUrl: string }>; nextPageToken?: string }>(token, `${root}/jobs/${job.id}/reports?${q}`);
+        for (const r of page.reports ?? []) {
+          // The key to the channel goes along with this request, so it may only go to YouTube.
+          if (new URL(r.downloadUrl).origin !== new URL(root).origin) throw new PublishError('rejected', 'YouTube returned an unexpected report address.');
+          const csv = await api<unknown>(token, r.downloadUrl);
+          out.push({ date: pacificDay(new Date(r.startTime)), createdAt: new Date(r.createTime), videos: readReach(String(csv ?? '')) });
+        }
+        pageToken = page.nextPageToken;
+      } while (pageToken);
+      return out;
     },
   } satisfies PlatformClient;
 

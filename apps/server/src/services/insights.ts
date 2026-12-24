@@ -1,9 +1,10 @@
 import { AppError } from '../lib/errors.ts';
-import type { AnalyticsDto, Metrics, NotificationDto, OverviewDto, RecentCaptionDto, SystemStatusDto } from '@scc/shared';
+import type { AnalyticsDto, Metrics, NotificationDto, OverviewDto, PostResultsDto, RecentCaptionDto, ResultsDto, SystemStatusDto } from '@scc/shared';
 import { DateTime } from 'luxon';
 import type { App } from '../context.ts';
 import { redirectUri } from '../context.ts';
-import { selectTargets } from './targets.ts';
+import { sumMetrics, toMetrics } from './metrics.ts';
+import { getTarget, selectTargets } from './targets.ts';
 import { getSettings } from './users.ts';
 
 const plain = <T>(rows: unknown): T => JSON.parse(JSON.stringify(rows)) as T;
@@ -80,59 +81,108 @@ export async function getOverview(app: App, userId: string): Promise<OverviewDto
   };
 }
 
-const EMPTY: Metrics = {
-  views: null,
-  likes: null,
-  comments: null,
-  subscribersGained: null,
-  reach: null,
-  interactions: null,
-  shares: null,
-  saves: null,
-};
-const fill = (m: Partial<Metrics>): Metrics => ({ ...EMPTY, ...m });
-
 export async function getAnalytics(app: App, userId: string, q: { from: string; to: string; accountId?: string }): Promise<AnalyticsDto> {
   const { sql } = app;
-  const onlyAccount = q.accountId ? sql`and s.account_id = ${q.accountId}` : sql``;
-  const [accounts, daily, latest] = await Promise.all([
+  const [accounts, daily] = await Promise.all([
     sql`
       select id as account_id, platform, analytics_note as note, last_synced_at from scc.social_accounts
       where user_id = ${userId} ${q.accountId ? sql`and id = ${q.accountId}` : sql``} order by platform desc, slot`,
     sql`
       select metric_date::text as date, s.account_id, s.metrics from scc.analytics_snapshots s
-      where s.user_id = ${userId} and s.target_id is null and s.metric_date between ${q.from} and ${q.to} ${onlyAccount}
+      where s.user_id = ${userId} and s.target_id is null and s.metric_date between ${q.from} and ${q.to}
+        ${q.accountId ? sql`and s.account_id = ${q.accountId}` : sql``}
       order by s.metric_date`,
-    sql`
-      select * from (
-        select distinct on (s.target_id) s.target_id, s.metrics, s.captured_at
-        from scc.analytics_snapshots s join scc.post_targets t on t.id = s.target_id
-        join scc.user_settings u on u.user_id = s.user_id
-        where s.user_id = ${userId} and t.status = 'published' ${onlyAccount}
-          and (t.published_at at time zone u.timezone)::date between ${q.from} and ${q.to}
-        order by s.target_id, s.metric_date desc
-      ) x order by (x.metrics ->> 'views')::bigint desc nulls last limit 10`,
   ]);
-  const targets = latest.length
-    ? await selectTargets(app, sql`t.user_id = ${userId} and t.id = any(${latest.map((l) => l.targetId as string)}::uuid[])`, sql``)
-    : [];
-  const byId = new Map(targets.map((t) => [t.id, t]));
-
   return {
+    accounts: accounts.map((a) => ({
+      accountId: a.accountId,
+      platform: a.platform,
+      totals: sumMetrics(daily.filter((d) => d.accountId === a.accountId).map((d) => d.metrics)),
+      note: a.note,
+      lastSyncedAt: a.lastSyncedAt?.toISOString() ?? null,
+    })),
+    daily: daily.map((d) => ({ date: d.date, accountId: d.accountId, metrics: toMetrics(d.metrics) })),
+  };
+}
+
+const addDays = (date: string, n: number) => new Date(Date.parse(date) + n * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * How each account did over its latest full days, and over as many days before. The platforms report at
+ * different speeds, so every account is measured up to the last day it has really reported.
+ */
+export async function getResults(app: App, userId: string, days: number): Promise<ResultsDto> {
+  const { sql } = app;
+  const today = app.now().toISOString().slice(0, 10);
+  const [accounts, rows, usual] = await Promise.all([
+    sql`select id as account_id, platform, analytics_note as note, last_synced_at from scc.social_accounts where user_id = ${userId} order by platform desc, slot`,
+    sql`
+      select metric_date::text as date, account_id, metrics from scc.analytics_snapshots
+      where user_id = ${userId} and target_id is null and metric_date >= ${addDays(today, -2 * days - 10)} and metric_date < ${today}
+      order by metric_date`,
+    sql`
+      select account_id, percentile_cont(0.5) within group (order by views)::float8 as views from (
+        select t.account_id, n.views, row_number() over (partition by t.account_id order by t.published_at desc) as i
+        from scc.post_targets t
+        cross join lateral (select (s.metrics ->> 'views')::float8 as views from scc.analytics_snapshots s where s.target_id = t.id order by s.metric_date desc limit 1) n
+        where t.user_id = ${userId} and t.status = 'published' and n.views is not null
+          -- Newer posts are still collecting views and would pull the figure down.
+          and t.published_at < ${app.now()}::timestamptz - interval '3 days'
+      ) x where i <= 20 group by account_id having count(*) >= 5`,
+  ]);
+  const usualViews = new Map(usual.map((u) => [u.accountId, Math.round(u.views)]));
+  return {
+    days,
     accounts: accounts.map((a) => {
-      const totals = { ...EMPTY };
-      // A total stays null until at least one day reported that metric.
-      for (const d of daily)
-        if (d.accountId === a.accountId)
-          for (const [k, v] of Object.entries(d.metrics as Record<string, number>)) totals[k as keyof Metrics] = (totals[k as keyof Metrics] ?? 0) + v;
-      return { accountId: a.accountId, platform: a.platform, totals, note: a.note, lastSyncedAt: a.lastSyncedAt?.toISOString() ?? null };
-    }),
-    daily: daily.map((d) => ({ date: d.date, accountId: d.accountId, metrics: fill(d.metrics) })),
-    topPosts: latest.flatMap((l) => {
-      const target = byId.get(l.targetId);
-      return target ? [{ target, metrics: fill(l.metrics), capturedAt: l.capturedAt.toISOString() }] : [];
+      const mine = rows.filter((r) => r.accountId === a.accountId);
+      const reported = mine.filter((r) => r.metrics.views !== undefined);
+      const to = (reported.at(-1) ?? mine.at(-1))?.date ?? null;
+      const from = to && addDays(to, 1 - days);
+      const within = (start: string, end: string) => mine.filter((r) => r.date >= start && r.date <= end).map((r) => r.metrics);
+      const beforeFrom = from && addDays(from, -days);
+      /** Follower counts and impressions may only have started around the time of connecting. */
+      const start = (key: 'followers' | 'impressions') => mine.find((r) => r.metrics[key] !== undefined)?.date ?? null;
+      const begun = { followers: start('followers'), impressions: start('impressions') };
+      const late = (key: keyof typeof begun) => (from && begun[key] && begun[key] > from ? begun[key] : null);
+      let before: Metrics | null = null;
+      // A half-recorded earlier period would make any change look like growth.
+      if (beforeFrom && reported[0] && reported[0].date <= beforeFrom) {
+        before = sumMetrics(within(beforeFrom, addDays(from, -1)));
+        for (const key of ['followers', 'impressions'] as const) if (!begun[key] || begun[key] > beforeFrom) before[key] = null;
+      }
+      return {
+        accountId: a.accountId,
+        platform: a.platform,
+        from,
+        to,
+        now: sumMetrics(from ? within(from, to!) : []),
+        before,
+        since: { followers: late('followers'), impressions: late('impressions') },
+        usualViews: usualViews.get(a.accountId) ?? null,
+        note: a.note,
+        lastSyncedAt: a.lastSyncedAt?.toISOString() ?? null,
+      };
     }),
   };
+}
+
+/** One post: how its totals grew, and what happened to the account's followers around it. */
+export async function getPostResults(app: App, userId: string, targetId: string): Promise<PostResultsDto> {
+  const { sql } = app;
+  const target = await getTarget(app, userId, targetId);
+  const history = await sql`select metric_date::text as date, metrics from scc.analytics_snapshots where target_id = ${targetId} order by metric_date`;
+  let accountFollowers: PostResultsDto['accountFollowers'] = null;
+  if (target.platform === 'instagram' && target.publishedAt && (target.metrics?.followers ?? null) === null) {
+    const posted = target.publishedAt.slice(0, 10);
+    const totals = await sql`
+      select metric_date::text as date, (metrics ->> 'followersTotal')::int as n from scc.analytics_snapshots
+      where account_id = ${target.accountId} and target_id is null and metrics ->> 'followersTotal' is not null
+        and metric_date between ${addDays(posted, -2)} and ${addDays(posted, 1)} order by metric_date`;
+    const before = totals.findLast((t) => t.date < posted);
+    const after = totals.findLast((t) => t.date >= posted);
+    if (before && after) accountFollowers = { change: after.n - before.n, complete: app.now().toISOString().slice(0, 10) > addDays(posted, 1) };
+  }
+  return { history: history.map((h) => ({ date: h.date, metrics: toMetrics(h.metrics) })), accountFollowers };
 }
 
 /** The answer is kept for a minute, because every open tab asks. */

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button.tsx';
 import { Tip } from '@/components/ui/overlays.tsx';
 import { cn } from '@/lib/cn.ts';
 import { useDates } from '@/lib/format.ts';
+import { MiniStats } from '@/features/results/parts.tsx';
 import { PostMenu, useRetry } from './actions.tsx';
 import { useOpenPost } from './sheet-link.ts';
 import { can, momentOf, StatusBadge } from './status.tsx';
@@ -32,6 +33,7 @@ export function PostRow({ target: t, when, showStatus = true, showAccount = true
             </>
           )}
         </p>
+        <MiniStats target={t} />
         {t.status === 'failed' && t.errorMessage && <p className="mt-1 line-clamp-2 text-xs text-bad">{t.errorMessage}</p>}
       </div>
       {showStatus && <StatusBadge target={t} className="max-sm:[&]:text-[0px] max-sm:[&_svg]:size-4" />}

@@ -91,6 +91,16 @@ export interface FakeState {
   fetchMedia: boolean;
   /** A title or caption containing this is refused by the platform, to see how failures look. */
   failWord: string | null;
+  /** The simulator has no audience, so it reports nothing unless a test fills these in. */
+  audience: {
+    /** By post or video id, under the platform's own metric names. */
+    posts: Record<string, Record<string, number>>;
+    youtubeDays: Array<Array<string | number>>;
+    followers: number;
+    /** Daily reach files: the day, when it was made, and the CSV. */
+    reach: Array<{ startTime: string; createTime: string; csv: string }>;
+    reachJobs: Array<{ id: string; reportTypeId: string }>;
+  };
 }
 
 export function createFakeState(over: Partial<FakeState> = {}): FakeState {
@@ -122,6 +132,7 @@ export function createFakeState(over: Partial<FakeState> = {}): FakeState {
     igQuotaUsed: 0,
     fetchMedia: false,
     failWord: null,
+    audience: { posts: {}, youtubeDays: [], followers: 4210, reach: [], reachJobs: [] },
     ...over,
   };
 }
@@ -195,6 +206,7 @@ export function createFakePlatforms(s: FakeState): Express {
     res.json({});
   });
 
+  const numbers = (id: string) => s.audience.posts[id] ?? {};
   const yt = (req: Request, res: express.Response): string | null => {
     const id = who(req);
     if (!id) res.status(401).json(gError(401, 'authError', 'Invalid Credentials'));
@@ -240,7 +252,7 @@ export function createFakePlatforms(s: FakeState): Express {
             id: v.id,
             snippet: { title: v.title, description: v.description, publishedAt: new Date(v.uploadedAt).toISOString(), thumbnails: {} },
             status: { uploadStatus: v.uploadStatus, privacyStatus: v.privacyStatus, failureReason: v.failureReason, publishAt: v.publishAt ?? undefined },
-            statistics: { viewCount: '0', likeCount: '0', commentCount: '0' },
+            statistics: { viewCount: String(numbers(v.id).views ?? 0), likeCount: String(numbers(v.id).likes ?? 0), commentCount: String(numbers(v.id).comments ?? 0) },
           },
         ];
       }),
@@ -323,9 +335,27 @@ export function createFakePlatforms(s: FakeState): Express {
 
   app.get('/youtubeanalytics/v2/reports', (req, res) => {
     if (!yt(req, res)) return;
-    // The simulator has no audience, and says so with an empty report instead of invented numbers.
-    res.json({ rows: [] });
+    const q = req.query as Record<string, string>;
+    if (q.dimensions === 'day') return void res.json({ rows: s.audience.youtubeDays });
+    const ids = q.filters!.replace('video==', '').split(',').filter((v) => numbers(v).estimatedMinutesWatched !== undefined);
+    res.json({ rows: ids.map((v) => [v, ...q.metrics!.split(',').map((m) => numbers(v)[m] ?? 0)]) });
   });
+  app.get('/youtubereporting/v1/jobs', (req, res) => void (yt(req, res) && res.json({ jobs: s.audience.reachJobs })));
+  app.post('/youtubereporting/v1/jobs', express.json(), (req, res) => {
+    if (!yt(req, res)) return;
+    const job = { id: rid(12), reportTypeId: req.body.reportTypeId };
+    s.audience.reachJobs.push(job);
+    res.json(job);
+  });
+  app.get('/youtubereporting/v1/jobs/:id/reports', (req, res) => {
+    if (!yt(req, res)) return;
+    const after = Date.parse(String(req.query.createdAfter ?? '1970-01-01'));
+    const reports = s.audience.reach.flatMap((r, i) =>
+      Date.parse(r.createTime) > after ? [{ id: String(i), startTime: r.startTime, createTime: r.createTime, downloadUrl: `${req.protocol}://${req.headers.host}/youtubereporting/v1/media/${i}?alt=media` }] : [],
+    );
+    res.json({ reports });
+  });
+  app.get('/youtubereporting/v1/media/:i', (req, res) => void (yt(req, res) && res.type('text/csv').send(s.audience.reach[Number(req.params.i)]!.csv)));
 
   // ── Instagram ──
   app.post('/instagram/oauth/access_token', (req, res) => {
@@ -347,7 +377,7 @@ export function createFakePlatforms(s: FakeState): Express {
   });
   g.get('/me', (req, res) => {
     const p = s.profiles.find((x) => x.id === who(req))!;
-    res.json({ user_id: p.id, username: p.handle, name: p.name, account_type: p.accountType, followers_count: 4210 });
+    res.json({ user_id: p.id, username: p.handle, name: p.name, account_type: p.accountType, followers_count: s.audience.followers });
   });
   g.get('/:user/content_publishing_limit', (_req, res) => void res.json({ data: [{ quota_usage: s.igQuotaUsed, config: { quota_total: 100, quota_duration: 86400 } }] }));
   g.post('/:user/media', async (req, res) => {
@@ -404,16 +434,25 @@ export function createFakePlatforms(s: FakeState): Express {
     id: p.id,
     caption: p.caption,
     media_type: p.type === 'IMAGE' ? 'IMAGE' : 'VIDEO',
+    media_product_type: p.type === 'REELS' ? 'REELS' : p.type === 'STORIES' ? 'STORY' : 'FEED',
     permalink: p.permalink,
     timestamp: new Date(p.timestamp).toISOString().replace(/\.\d+Z$/, '+0000'),
-    like_count: 0,
-    comments_count: 0,
+    like_count: numbers(p.id).likes ?? 0,
+    comments_count: numbers(p.id).comments ?? 0,
   });
   g.get(['/:user/media', '/:user/stories'], (req, res) => {
     const stories = req.path.endsWith('stories');
     res.json({ data: s.posts.filter((p) => p.userId === req.params.user && (p.type === 'STORIES') === stories).reverse().map(node) });
   });
-  g.get('/:id/insights', (_req, res) => void res.json({ data: [] }));
+  g.get('/:id/insights', (req, res) => {
+    const p = s.posts.find((x) => x.id === req.params.id);
+    const asked = String(req.query.metric).split(',');
+    // As Instagram does: one number that does not fit the kind of post fails the whole request.
+    const unfit = asked.find((m) => (p?.type === 'REELS' ? ['follows', 'profile_visits'] : ['ig_reels_avg_watch_time']).includes(m));
+    if (p && unfit) return void res.status(400).json(mError(100, `The Media Insights API does not support the ${unfit} metric for this media product type.`));
+    const n = numbers(req.params.id!);
+    res.json({ data: asked.flatMap((name) => (n[name] === undefined ? [] : [{ name, values: [{ value: n[name] }] }])) });
+  });
   g.get('/:id', (req, res) => {
     const c = s.containers.get(req.params.id!);
     if (c) {

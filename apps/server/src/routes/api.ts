@@ -2,6 +2,7 @@ import {
   accountCreateSchema,
   accountPatchSchema,
   analyticsQuerySchema,
+  resultsQuerySchema,
   bulkInputSchema,
   markPostedSchema,
   mediaQuerySchema,
@@ -48,6 +49,7 @@ export function apiRoutes(app: App): Router {
   r.get('/system', async (_req, res) => void res.json(await insights.getSystemStatus(app)));
   r.get('/overview', async (req, res) => void res.json(await insights.getOverview(app, userId(req))));
   r.get('/analytics', async (req, res) => void res.json(await insights.getAnalytics(app, userId(req), parse(analyticsQuerySchema, req.query))));
+  r.get('/results', async (req, res) => void res.json(await insights.getResults(app, userId(req), parse(resultsQuerySchema, req.query).days)));
 
   // ── Accounts ──
   r.get('/accounts', async (req, res) => void res.json(await accounts.listAccounts(sql, userId(req))));
@@ -119,6 +121,7 @@ export function apiRoutes(app: App): Router {
     res.json({ ok: true });
   });
   r.get('/targets/:id', async (req, res) => void res.json(await targets.getTarget(app, userId(req), id(req))));
+  r.get('/targets/:id/results', async (req, res) => void res.json(await insights.getPostResults(app, userId(req), id(req))));
   r.get('/targets/:id/logs', async (req, res) => void res.json(await targets.targetLogs(app, userId(req), id(req))));
   r.delete('/targets/:id', async (req, res) => void res.json(await posts.deleteTarget(app, userId(req), id(req))));
   r.post('/targets/:id/reschedule', async (req, res) => {

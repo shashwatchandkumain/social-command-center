@@ -158,7 +158,7 @@ The app shows a warning at the top of every page if no worker has reported for a
 ## 5. YouTube
 
 1. In the [Google Cloud console](https://console.cloud.google.com), create a project.
-2. Under **APIs & Services → Library**, enable **YouTube Data API v3** and **YouTube Analytics API**.
+2. Under **APIs & Services → Library**, enable **YouTube Data API v3**, **YouTube Analytics API** and **YouTube Reporting API**. The last one is only for impressions; everything else works without it.
 3. Open **Google Auth Platform** (formerly "OAuth consent screen"). Enter an app name and your email, and choose **External** as the audience.
 4. Under **Data access**, add these two scopes:
 

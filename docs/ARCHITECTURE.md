@@ -68,4 +68,10 @@ Each account in a post is its own *target* with its own caption, time, status an
 - **Instagram music, stickers, polls and links in Stories** are not offered by the API.
 - **Instagram Reels** can be up to 15 minutes and 300 MB through the API. Images must be JPEG; the form says so before you schedule.
 - **Published posts are edited on the platform itself**, not here.
-- **Analytics** show what each platform returns. YouTube Analytics runs a day or two behind. Numbers a platform does not give are shown as "Not available", never as zero.
+- **Analytics** show what each platform returns, and a number it does not give is shown as missing, never as zero.
+  - YouTube views, likes and comments are current. Subscribers, watch time and shares arrive two to three days later.
+  - YouTube impressions come as one file per day from the Reporting API, starting a day or two after connecting. A video gets a total only when no day since it was published is missing, so older videos have none.
+  - Instagram does not say how many followers a Reel brought. It does for feed photos. For a Reel, the app shows how the whole account's followers moved on the day of posting and the next, and says so.
+  - Instagram has no history of follower counts either, so they are recorded from the day you connect.
+  - Reach over several days is each day's reach added up. Someone reached on two days counts twice.
+  - Results are collected every six hours for the 50 latest posts of each account. Stories are left out, because their numbers disappear after 24 hours.

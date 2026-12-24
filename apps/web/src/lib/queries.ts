@@ -8,7 +8,9 @@ import {
   type OverviewDto,
   type Page,
   type PostDto,
+  type PostResultsDto,
   type RecentCaptionDto,
+  type ResultsDto,
   type SystemStatusDto,
   type TargetDto,
   type TemplateDto,
@@ -109,6 +111,11 @@ export const useRecentCaptions = (enabled: boolean) =>
   useQuery({ queryKey: ['captions'], queryFn: () => api.get<RecentCaptionDto[]>('/captions/recent'), enabled });
 export const useAnalytics = (q: { from: string; to: string; accountId?: string }) =>
   useQuery({ queryKey: ['analytics', q], queryFn: () => api.get<AnalyticsDto>(`/analytics${toQuery(q)}`), placeholderData: keepPreviousData });
+export const useResults = (days: number) =>
+  useQuery({ queryKey: ['results', days], queryFn: () => api.get<ResultsDto>(`/results?days=${days}`), placeholderData: keepPreviousData, staleTime: 60_000 });
+/** `version` changes when new numbers arrive. */
+export const usePostResults = (id: string, version: string | null) =>
+  useQuery({ queryKey: ['post-results', id, version], queryFn: () => api.get<PostResultsDto>(`/targets/${id}/results`), placeholderData: (prev, q) => (q?.queryKey[1] === id ? prev : undefined) });
 
 export interface MediaFilters {
   kind?: string;

@@ -73,6 +73,13 @@ export interface DailyMetrics {
   metrics: Partial<Metrics>;
 }
 
+/** One day of thumbnail impressions for every video of a channel. */
+export interface ReachReport {
+  date: string;
+  createdAt: Date;
+  videos: Record<string, number>;
+}
+
 export interface MediaFile {
   storageKey: string;
   mimeType: string;
@@ -147,4 +154,6 @@ export interface PlatformClient {
   publish(ctx: PublishContext): Promise<StepResult>;
   history(token: TokenSource, profile: { platformAccountId: string; metadata: Record<string, unknown> }): Promise<HistoryItem[]>;
   daily(token: TokenSource, platformAccountId: string, from: string, to: string): Promise<DailyMetrics[]>;
+  /** Only where reach arrives as separate daily files. Returns the files created after `after`. */
+  reachReports?(token: TokenSource, after: Date | null): Promise<ReachReport[]>;
 }

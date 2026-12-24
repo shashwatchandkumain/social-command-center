@@ -142,6 +142,7 @@ export async function completeConnect(
     // The slot is being reused for another channel, so the old channel's imported history goes.
     await app.sql`delete from scc.posts where source = 'imported' and id in (select post_id from scc.post_targets where account_id = ${account.id})`;
     await app.sql`delete from scc.analytics_snapshots where account_id = ${account.id}`;
+    await app.sql`delete from scc.reach_reports where account_id = ${account.id}`;
   }
 
   const missing = client.missingScopes(tokens.scopes);

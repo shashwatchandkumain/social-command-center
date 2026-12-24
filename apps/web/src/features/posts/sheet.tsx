@@ -14,6 +14,7 @@ import { AccountAvatar } from '@/components/platform.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { LoadError, Notice, Skeleton } from '@/components/ui/misc.tsx';
 import { Sheet, SheetClose } from '@/components/ui/overlays.tsx';
+import { PostResults } from '@/features/results/post-results.tsx';
 import { cn } from '@/lib/cn.ts';
 import { countdown, useDates, useNow } from '@/lib/format.ts';
 import { usePost, useTarget, useTargetLogs } from '@/lib/queries.ts';
@@ -137,6 +138,8 @@ function Details({ target: t }: { target: TargetDto }) {
               {w}
             </Notice>
           ))}
+
+          {t.status === 'published' && <PostResults key={t.id} target={t} />}
 
           {t.publishedUrl ? (
             <Button asChild className="w-full">

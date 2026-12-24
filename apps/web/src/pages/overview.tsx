@@ -114,7 +114,7 @@ function Loaded({ data, accounts }: { data: OverviewDto; accounts: AccountDto[] 
             </Card>
           )}
           <Card>
-            <CardHeader title="Recently published" aside={<MoreLink to="/published">History</MoreLink>} />
+            <CardHeader title="Recently published" aside={<MoreLink to="/analytics">All results</MoreLink>} />
             {data.recentlyPublished.length ? (
               <div className="divide-y pb-1">
                 {data.recentlyPublished.map((t) => (

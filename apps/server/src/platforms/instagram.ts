@@ -329,9 +329,8 @@ export function createInstagram(cfg: { appId: string; appSecret: string; version
         `${platformAccountId}/media?fields=id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count&limit=50`,
       );
       const out: HistoryItem[] = [];
-      for (const [i, m] of data.entries()) {
-        // Insights cost one call per post, so they are read for the 25 most recent only.
-        const insights = i < 25 ? await postInsights(token, m.id) : {};
+      for (const m of data) {
+        const insights = await postInsights(token, m);
         out.push({
           platformPostId: m.id,
           title: (m.caption ?? '').split('\n')[0]!.slice(0, 120) || 'Instagram post',
@@ -372,24 +371,33 @@ export function createInstagram(cfg: { appId: string; appSecret: string; version
     saves: 'saves',
     saved: 'saves',
     total_interactions: 'interactions',
+    follows: 'followers',
+    profile_visits: 'profileVisits',
+    ig_reels_avg_watch_time: 'avgViewSeconds',
   };
   function readInsights(res: InsightsReply): Partial<Metrics> {
     const out: Partial<Metrics> = {};
     for (const m of res.data ?? []) {
       const key = METRIC[m.name];
       const value = m.total_value?.value ?? m.values?.[0]?.value;
-      if (key && value !== undefined) out[key] = value;
+      // Instagram counts watch time in milliseconds.
+      if (key && value !== undefined) out[key] = key === 'avgViewSeconds' ? value / 1000 : value;
     }
     return out;
   }
-  async function postInsights(token: TokenSource, id: string): Promise<Partial<Metrics>> {
-    try {
-      return readInsights(await call<InsightsReply>(token, `${id}/insights?metric=views,reach,saved,shares,total_interactions`));
-    } catch (err) {
-      // Some posts have no insights, for example those from before the account turned professional.
-      if (err instanceof PublishError && err.code === 'rejected') return {};
-      throw err;
+  async function postInsights(token: TokenSource, m: MediaNode): Promise<Partial<Metrics>> {
+    const basic = 'views,reach,saved,shares,total_interactions';
+    // One number that does not fit the kind of post makes Instagram refuse them all. Follows are not given for Reels.
+    const extra = m.media_product_type === 'REELS' ? 'ig_reels_avg_watch_time' : 'follows,profile_visits';
+    for (const metric of [`${basic},${extra}`, basic]) {
+      try {
+        return readInsights(await call<InsightsReply>(token, `${m.id}/insights?metric=${metric}`));
+      } catch (err) {
+        if (!(err instanceof PublishError && err.code === 'rejected')) throw err;
+      }
     }
+    // Some posts have no insights, for example those from before the account turned professional.
+    return {};
   }
 
   return client;

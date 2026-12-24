@@ -10,12 +10,13 @@ import { backoff, finishJob, scheduleSync, type Job } from './queue.ts';
 
 const HOUR = 3_600_000;
 const EVERY = 6 * HOUR;
-const FIRST_BACKFILL_DAYS = 28;
+/** Enough for a comparison with the month before. YouTube sends a year in one answer; Instagram takes one call per day. */
+const BACKFILL_DAYS: Record<Platform, number> = { youtube: 365, instagram: 56 };
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
 /** Metrics the platform did not return are left out, so "unknown" is never stored as zero. */
-const known = (m: Partial<Metrics>) => JSON.stringify(Object.fromEntries(Object.entries(m).filter(([, v]) => v !== null && v !== undefined)));
+const known = (m: Partial<Metrics> & { followersTotal?: number }) => JSON.stringify(Object.fromEntries(Object.entries(m).filter(([, v]) => v !== null && v !== undefined)));
 
 /**
  * Refreshes one account: profile, recent posts, and insights. It also renews the token, so an
@@ -33,7 +34,9 @@ export async function runSyncJob(app: App, job: Job): Promise<void> {
     await saveProfile(sql, account.id, profile);
     const history = await client.history(token, profile);
     await saveHistory(app, account, history);
-    const note = await syncDaily(app, account, profile.platformAccountId);
+    if (account.platform === 'instagram') await saveFollowers(sql, account, day(app.now()), profile.followersCount);
+    const reachNote = await syncReach(app, account);
+    const note = (await syncDaily(app, account, profile.platformAccountId)) ?? reachNote;
     await sql`
       update scc.social_accounts set last_synced_at = ${app.now()}, analytics_note = ${note},
         -- A successful call proves the connection works again.
@@ -93,22 +96,66 @@ async function importPost(sql: Db, account: AccountRef, item: HistoryItem): Prom
   return target!.id;
 }
 
-async function saveSnapshot(sql: Db, account: AccountRef, targetId: string | null, date: string, metrics: Partial<Metrics>): Promise<void> {
+async function saveSnapshot(sql: Db, account: AccountRef, targetId: string | null, date: string, metrics: Parameters<typeof known>[0]): Promise<void> {
   const json = known(metrics);
   if (json === '{}') return;
   await sql`
     insert into scc.analytics_snapshots (user_id, account_id, target_id, metric_date, metrics)
     values (${account.userId}, ${account.id}, ${targetId}, ${date}, ${json}::text::jsonb)
-    on conflict (account_id, target_id, metric_date) do update set metrics = excluded.metrics, captured_at = now()`;
+    on conflict (account_id, target_id, metric_date) do update set metrics = analytics_snapshots.metrics || excluded.metrics, captured_at = now()`;
+}
+
+/** Instagram gives a follower total, not a daily change, so the change is the difference with the last day on record. */
+async function saveFollowers(sql: Db, account: AccountRef, today: string, total: number | null): Promise<void> {
+  if (total === null) return;
+  const [last] = await sql`
+    select (metrics ->> 'followersTotal')::int as n from scc.analytics_snapshots
+    where account_id = ${account.id} and target_id is null and metric_date < ${today} and metrics ->> 'followersTotal' is not null
+    order by metric_date desc limit 1`;
+  await saveSnapshot(sql, account, null, today, { followersTotal: total, ...(last ? { followers: total - last.n } : {}) });
+}
+
+/** Collects new daily reach files, then gives each video its impressions since it went live. */
+async function syncReach(app: App, account: AccountRef): Promise<string | null> {
+  const { sql } = app;
+  const client = platformClient(app, account.platform);
+  if (!client.reachReports) return null;
+  const [last] = await sql`select max(report_created_at) as at from scc.reach_reports where account_id = ${account.id}`;
+  try {
+    for (const r of await client.reachReports(tokenSource(app, account), last?.at ?? null)) {
+      await sql`
+        insert into scc.reach_reports (account_id, user_id, metric_date, videos, report_created_at)
+        values (${account.id}, ${account.userId}, ${r.date}, ${JSON.stringify(r.videos)}::text::jsonb, ${r.createdAt})
+        on conflict (account_id, metric_date) do update set videos = excluded.videos, report_created_at = excluded.report_created_at
+          where excluded.report_created_at >= reach_reports.report_created_at`;
+      await saveSnapshot(sql, account, null, r.date, { impressions: Object.values(r.videos).reduce((a, b) => a + b, 0) });
+    }
+  } catch (err) {
+    if (err instanceof PublishError && !err.retryable && err.code !== 'auth_expired') return 'Impressions need the YouTube Reporting API enabled in Google Cloud. Every other number works without it.';
+    throw err;
+  }
+  // Files only start around the time of connecting. A video gets a total only if no day since it went live is missing.
+  await sql`
+    update scc.analytics_snapshots s set metrics = s.metrics || jsonb_build_object('impressions', v.shown)
+    from (
+      select t.id, sum((r.videos ->> t.platform_post_id)::bigint)::bigint as shown
+      from scc.post_targets t
+      join scc.reach_reports r on r.account_id = t.account_id and r.metric_date >= (t.published_at at time zone 'America/Los_Angeles')::date
+      where t.account_id = ${account.id} and t.status = 'published'
+      group by t.id, t.published_at
+      having count(*) = max(r.metric_date) - (t.published_at at time zone 'America/Los_Angeles')::date + 1
+    ) v
+    where s.target_id = v.id and s.metric_date = ${day(app.now())} and v.shown is not null`;
+  return null;
 }
 
 /** Returns a note for the interface when insights are not available. */
 async function syncDaily(app: App, account: AccountRef, platformAccountId: string): Promise<string | null> {
   const { sql } = app;
-  const [last] = await sql`select max(metric_date)::text as d from scc.analytics_snapshots where account_id = ${account.id} and target_id is null`;
+  const [last] = await sql`select max(metric_date)::text as d from scc.analytics_snapshots where account_id = ${account.id} and target_id is null and metrics ->> 'views' is not null`;
   const now = app.now();
   // Platforms revise recent days, so the last few are always read again.
-  const from = last?.d ? new Date(Date.parse(last.d) - 3 * 24 * HOUR) : new Date(now.getTime() - FIRST_BACKFILL_DAYS * 24 * HOUR);
+  const from = last?.d ? new Date(Date.parse(last.d) - 3 * 24 * HOUR) : new Date(now.getTime() - BACKFILL_DAYS[account.platform] * 24 * HOUR);
   try {
     const rows = await platformClient(app, account.platform).daily(tokenSource(app, account), platformAccountId, day(from), day(now));
     for (const r of rows) await saveSnapshot(sql, account, null, r.date, r.metrics);

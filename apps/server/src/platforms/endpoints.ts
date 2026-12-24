@@ -5,6 +5,7 @@ export interface Endpoints {
   youtubeApi: string;
   youtubeUpload: string;
   youtubeAnalytics: string;
+  youtubeReporting: string;
   instagramAuth: string;
   instagramToken: string;
   instagramGraph: string;
@@ -17,6 +18,7 @@ const REAL: Endpoints = {
   youtubeApi: 'https://www.googleapis.com/youtube/v3',
   youtubeUpload: 'https://www.googleapis.com/upload/youtube/v3',
   youtubeAnalytics: 'https://youtubeanalytics.googleapis.com/v2',
+  youtubeReporting: 'https://youtubereporting.googleapis.com/v1',
   instagramAuth: 'https://www.instagram.com/oauth/authorize',
   instagramToken: 'https://api.instagram.com/oauth/access_token',
   instagramGraph: 'https://graph.instagram.com',
@@ -33,6 +35,7 @@ export function endpoints(sandboxUrl?: string): Endpoints {
     youtubeApi: `${base}/youtube/v3`,
     youtubeUpload: `${base}/upload/youtube/v3`,
     youtubeAnalytics: `${base}/youtubeanalytics/v2`,
+    youtubeReporting: `${base}/youtubereporting/v1`,
     instagramAuth: `${base}/instagram/oauth/authorize`,
     instagramToken: `${base}/instagram/oauth/access_token`,
     instagramGraph: `${base}/graph`,

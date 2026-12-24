@@ -85,7 +85,7 @@ export const targetQuerySchema = z.object({
   accountId: csv(uuid),
   status: csv(z.enum(TARGET_STATUSES)),
   search: z.string().trim().max(200).optional(),
-  sort: z.enum(['scheduled_asc', 'scheduled_desc', 'published_desc', 'updated_desc']).default('scheduled_desc'),
+  sort: z.enum(['scheduled_asc', 'scheduled_desc', 'published_desc', 'updated_desc', 'views_desc', 'likes_desc', 'followers_desc']).default('scheduled_desc'),
   limit: z.coerce.number().int().min(1).max(500).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -150,6 +150,8 @@ export const analyticsQuerySchema = z.object({
   to: z.iso.date(),
   accountId: uuid.optional(),
 });
+
+export const resultsQuerySchema = z.object({ days: z.coerce.number().int().min(1).max(90).default(28) });
 
 const password = z.string().min(8, 'Use at least 8 characters.').max(200);
 export const signInSchema = z.object({ email: z.email('Enter a valid email address.'), password: z.string().min(1, 'Enter your password.') });
