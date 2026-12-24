@@ -13,7 +13,7 @@ export interface Series {
 
 export function Legend({ series }: { series: Series[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-1">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 px-5 pb-1">
       {series.map((s) => (
         <li key={s.key} className="flex items-center gap-1.5 text-xs text-muted">
           <span className="size-2 rounded-[2px]" style={{ background: s.color }} />
@@ -26,12 +26,12 @@ export function Legend({ series }: { series: Series[] }) {
 
 export function ChartTip(props: { title: string; rows: Array<{ label: string; value: string; color?: string }> }) {
   return (
-    <div className="rounded-md border border-line-strong bg-raised px-2.5 py-2 text-xs shadow-pop">
+    <div className="rounded-md bg-raised px-3 py-2 text-xs shadow-pop">
       <p className="mb-1 text-faint">{props.title}</p>
       {props.rows.map((r) => (
         <p key={r.label} className="flex items-center gap-2 leading-5">
           {r.color && <span className="h-0.5 w-3 rounded-full" style={{ background: r.color }} />}
-          <span className="font-medium tnum">{r.value}</span>
+          <span className="font-medium">{r.value}</span>
           <span className="text-muted">{r.label}</span>
         </p>
       ))}
@@ -56,8 +56,8 @@ export function ChartCard(props: { title: string; hint?: string; series?: Series
         }
       />
       {asTable ? (
-        <div className="max-h-64 overflow-auto px-4 pb-4">
-          <table className="w-full text-[13px] tnum">
+        <div className="max-h-64 overflow-auto px-5 pb-4">
+          <table className="w-full text-[13px]">
             <thead>
               <tr className="text-left text-xs text-faint">
                 {props.table.head.map((h, i) => (

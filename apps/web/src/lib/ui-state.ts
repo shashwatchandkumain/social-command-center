@@ -20,7 +20,7 @@ export const useUi = create<UiState>((set) => ({
   collapsed: read('scc-sidebar') === 'collapsed',
   setTheme: (theme) => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'light' ? '#fafafa' : '#0b0b0d');
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'light' ? '#f4f4f2' : '#151412');
     localStorage.setItem('scc-theme', theme);
     set({ theme });
   },

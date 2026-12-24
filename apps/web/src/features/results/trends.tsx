@@ -40,7 +40,6 @@ export function Trends({ accounts, account }: { accounts: AccountDto[]; account:
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Segmented<Range>
           label="Period"
-          size="sm"
           value={range}
           onChange={(v) => {
             if (v === 'custom') setCustom(period);
@@ -55,9 +54,9 @@ export function Trends({ accounts, account }: { accounts: AccountDto[]; account:
         />
         {range === 'custom' && custom && (
           <div className="flex items-center gap-1.5">
-            <Input type="date" aria-label="From date" className="h-8 w-[136px] px-2" value={custom.from} max={custom.to} onChange={(e) => e.target.value && setCustom({ ...custom, from: e.target.value })} />
+            <Input type="date" aria-label="From date" className="w-[142px]" value={custom.from} max={custom.to} onChange={(e) => e.target.value && setCustom({ from: e.target.value, to: e.target.value > custom.to ? e.target.value : custom.to })} />
             <span className="text-xs text-faint">to</span>
-            <Input type="date" aria-label="To date" className="h-8 w-[136px] px-2" value={custom.to} min={custom.from} max={today} onChange={(e) => e.target.value && setCustom({ ...custom, to: e.target.value })} />
+            <Input type="date" aria-label="To date" className="w-[142px]" value={custom.to} min={custom.from} max={today} onChange={(e) => e.target.value && setCustom({ to: e.target.value, from: e.target.value < custom.from ? e.target.value : custom.from })} />
           </div>
         )}
       </div>
@@ -82,7 +81,7 @@ export function Trends({ accounts, account }: { accounts: AccountDto[]; account:
           {data.accounts.some((a) => a.note) && <Notes data={data} accounts={accounts} className="px-4 pb-5" />}
         </Card>
       ) : (
-        <div className={cn('space-y-4 transition-opacity', isPlaceholderData && 'opacity-60')}>
+        <div className={cn('space-y-7 transition-opacity', isPlaceholderData && 'opacity-60')}>
           {(['youtube', 'instagram'] as const).map((p) => (
             <PlatformSection key={p} platform={p} data={data} accounts={accounts.filter((a) => a.platform === p && data.accounts.some((d) => d.accountId === a.id))} period={period} />
           ))}
@@ -90,7 +89,7 @@ export function Trends({ accounts, account }: { accounts: AccountDto[]; account:
         </div>
       )}
       {!account && (
-        <div className="mt-4">
+        <div className="mt-7">
           <Activity accounts={accounts} />
         </div>
       )}
@@ -132,18 +131,18 @@ function PlatformSection({ platform, accounts, data, period }: { platform: Platf
 
   return (
     <section aria-label={PLATFORM_NAME[platform]}>
-      <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold tracking-tight">
+      <h2 className="mb-2.5 flex items-center gap-2 text-[15px] font-semibold">
         <PlatformIcon platform={platform} /> {PLATFORM_NAME[platform]}
       </h2>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1.25fr]">
         <Card className="overflow-hidden">
-          <CardHeader title="Totals" hint="Choose a number to chart it." />
-          <table className="w-full table-fixed text-[13px]">
+          <CardHeader title="Totals" hint="Choose a number to see it as a chart" />
+          <table className="mb-1.5 w-full table-fixed text-[13px]">
             <thead>
               <tr className="text-xs text-faint">
                 <th className="w-[34%]"><span className="sr-only">Metric</span></th>
                 {accounts.map((a) => (
-                  <th key={a.id} className="pr-4 pb-2 text-right font-normal">
+                  <th key={a.id} className="pr-5 pb-2 text-right font-normal">
                     <span className="inline-flex max-w-full items-center gap-1.5">
                       <span className="size-2 shrink-0 rounded-[2px]" style={{ background: accountColor(a) }} />
                       <span className="line-clamp-2">{a.label}</span>
@@ -154,14 +153,14 @@ function PlatformSection({ platform, accounts, data, period }: { platform: Platf
             </thead>
             <tbody>
               {metrics.map((m) => (
-                <tr key={m} className={cn('border-t transition-colors hover:bg-hover/60', metric === m && 'bg-hover/60')}>
+                <tr key={m} className={cn('transition-colors hover:bg-hover', metric === m && 'bg-fill')}>
                   <th className="p-0 text-left font-normal">
-                    <button className={cn('w-full px-4 py-2.5 text-left', metric === m ? 'font-medium' : 'text-muted')} aria-pressed={metric === m} onClick={() => setMetric(m)}>
+                    <button className={cn('w-full px-5 py-2.5 text-left max-sm:px-4', metric === m ? 'font-medium' : 'text-muted')} aria-pressed={metric === m} onClick={() => setMetric(m)}>
                       {METRIC_LABEL[m]}
                     </button>
                   </th>
                   {accounts.map((a) => (
-                    <td key={a.id} className="pr-4 text-right text-base font-semibold tracking-tight">
+                    <td key={a.id} className="pr-5 text-right text-base font-semibold">
                       <Num v={totals(a.id)[m]} />
                     </td>
                   ))}

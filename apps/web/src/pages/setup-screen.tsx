@@ -21,7 +21,7 @@ export function SetupScreen({ details, retry }: { details: unknown; retry: () =>
       <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
         Add these environment variables to the server, then restart it. On your own computer they go in the <code className="font-mono text-text">.env</code> file. The full walkthrough is in <code className="font-mono text-text">docs/SETUP.md</code>.
       </p>
-      <ul className="mt-6 divide-y rounded-xl border bg-surface">
+      <ul className="mt-6 divide-y rounded-xl bg-surface">
         {problems.map((p) => (
           <li key={p.name + p.problem} className="flex gap-3 px-4 py-3">
             <CircleAlert className="mt-0.5 size-4 shrink-0 text-bad" />

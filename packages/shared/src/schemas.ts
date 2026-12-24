@@ -92,7 +92,7 @@ export const targetQuerySchema = z.object({
   status: csv(z.enum(TARGET_STATUSES)),
   search: z.string().trim().max(200).optional(),
   sort: z.enum(['scheduled_asc', 'scheduled_desc', 'published_desc', 'updated_desc', 'views_desc', 'likes_desc', 'followers_desc']).default('scheduled_desc'),
-  limit: z.coerce.number().int().min(1).max(500).default(50),
+  limit: z.coerce.number().int().min(1).max(1000).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });
 export type TargetQuery = z.infer<typeof targetQuerySchema>;

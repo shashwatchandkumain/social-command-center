@@ -60,7 +60,7 @@ export default function Drafts() {
           {data.map((p) => {
             const planned = p.targets.map((t) => t.scheduledAt).find((v) => v && Date.parse(v) > Date.now());
             return (
-              <li key={p.id} className="relative flex gap-3.5 rounded-xl border bg-surface p-3.5 transition-colors hover:border-line-strong">
+              <li key={p.id} className="relative flex gap-3.5 rounded-xl bg-surface p-3.5 transition-colors hover:bg-raised">
                 <span className="h-24 w-20 shrink-0 overflow-hidden rounded-lg border bg-raised">
                   <Picture url={p.media?.posterUrl ?? null} kind={p.media?.kind ?? null} />
                 </span>

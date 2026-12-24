@@ -5,16 +5,16 @@ import type { ComponentProps } from 'react';
 import { cn } from '@/lib/cn.ts';
 
 const styles = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-[13px] font-medium whitespace-nowrap transition-colors duration-100 select-none disabled:pointer-events-none disabled:opacity-45 [&_svg]:shrink-0 [&_svg]:size-4',
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-medium whitespace-nowrap transition-colors duration-100 select-none disabled:pointer-events-none disabled:opacity-45 [&_svg]:shrink-0 [&_svg]:size-4',
   {
     variants: {
       variant: {
         primary: 'bg-primary text-on-primary hover:bg-primary-hover',
-        secondary: 'border border-line-strong bg-raised hover:bg-hover',
+        secondary: 'bg-fill hover:bg-fill-strong',
         ghost: 'text-muted hover:bg-hover hover:text-text',
-        danger: 'border border-bad/35 bg-bad-soft text-bad hover:border-bad/70',
+        danger: 'bg-bad-soft text-bad hover:bg-bad/25',
       },
-      size: { md: 'h-9 px-3.5', sm: 'h-8 px-3', xs: 'h-7 px-2 text-xs [&_svg]:size-3.5', icon: 'size-9', iconSm: 'size-8', lg: 'h-11 px-5 text-sm' },
+      size: { md: 'h-9 px-3.5', sm: 'h-8 px-3', xs: 'h-7 rounded-md px-2.5 text-xs [&_svg]:size-3.5', icon: 'size-9', iconSm: 'size-8', lg: 'h-11 px-5 text-sm' },
     },
     defaultVariants: { variant: 'secondary', size: 'md' },
   },

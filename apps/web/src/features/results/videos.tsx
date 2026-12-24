@@ -1,22 +1,27 @@
-import type { AccountDto, MetricKey, Platform, ResultsDto } from '@scc/shared';
+import type { AccountDto, MetricKey, ResultsDto } from '@scc/shared';
 import { PLATFORM_NAME } from '@scc/shared';
-import { CircleCheck, Eye, Heart, TrendingDown, TrendingUp, UserPlus, Users } from 'lucide-react';
+import { ChartNoAxesColumn } from 'lucide-react';
 import { DateTime } from 'luxon';
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { PlatformIcon } from '@/components/platform.tsx';
+import type { LineRow } from '@/components/charts/lines.tsx';
+import { Legend } from '@/components/charts/parts.tsx';
+import { accountColor, PLATFORM_COLOR } from '@/components/charts/theme.ts';
 import { Button } from '@/components/ui/button.tsx';
 import { Segmented } from '@/components/ui/fields.tsx';
 import { Card, CardHeader, Empty, LoadError, Skeleton, SkeletonRows } from '@/components/ui/misc.tsx';
+import { PostList } from '@/features/posts/list.tsx';
 import { cn } from '@/lib/cn.ts';
-import { compact } from '@/lib/format.ts';
-import { useResults, useTargets } from '@/lib/queries.ts';
-import { ResultRow } from './parts.tsx';
-import { signed } from './stats.ts';
+import { useAnalytics, useResults, useTargets } from '@/lib/queries.ts';
+import { StatRow } from './parts.tsx';
+import { METRIC_LABEL } from './stats.ts';
+import { add, summaryStats } from './summary.tsx';
+
+const Lines = lazy(() => import('@/components/charts/lines.tsx'));
 
 type Sort = 'published_desc' | 'views_desc' | 'likes_desc' | 'followers_desc';
 
-/** The simple view: a summary on top, then every post with its numbers. */
+/** The simple view: a summary with a chart, then every post with its numbers. */
 export function Videos({ accounts, account }: { accounts: AccountDto[]; account: AccountDto | undefined }) {
   const [days, setDays] = useState<'7' | '28'>('28');
   const [sort, setSort] = useState<Sort>('published_desc');
@@ -29,14 +34,13 @@ export function Videos({ accounts, account }: { accounts: AccountDto[]; account:
   return (
     <div className="space-y-4">
       {results.data ? (
-        <Summary results={results.data} account={account} period={<Segmented label="Period" size="sm" value={days} onChange={setDays} options={[{ value: '7', label: '7 days' }, { value: '28', label: '28 days' }]} />} />
+        <Summary results={results.data} accounts={accounts} account={account} period={<Segmented label="Period" size="sm" value={days} onChange={setDays} options={[{ value: '7', label: '7 days' }, { value: '28', label: '28 days' }]} />} />
       ) : (
-        !results.error && <Skeleton className="h-36 w-full rounded-xl" />
+        !results.error && <Skeleton className="h-[420px] w-full rounded-xl" />
       )}
       <Card className="overflow-hidden">
         <CardHeader
           title="Your posts"
-          hint="Open one for every detail"
           aside={
             <Segmented<Sort>
               label="Order"
@@ -58,21 +62,17 @@ export function Videos({ accounts, account }: { accounts: AccountDto[]; account:
           <SkeletonRows rows={6} />
         ) : data.items.length ? (
           <>
-            <ul className={cn('divide-y border-t transition-opacity', isPlaceholderData && 'opacity-60')}>
-              {data.items.map((t) => (
-                <ResultRow key={t.id} target={t} usualViews={usual.get(t.accountId)} />
-              ))}
-            </ul>
-            {data.total > data.items.length && (
-              <div className="border-t p-3 text-center">
-                <Button size="sm" onClick={() => setLimit((l) => Math.min(500, l + 24))}>
+            <PostList items={data.items} sorted={sort === 'published_desc' ? undefined : (sort.replace('_desc', '') as MetricKey)} usual={usual} className={cn('pb-1.5 transition-opacity', isPlaceholderData && 'opacity-60')} />
+            {data.total > data.items.length && limit < 1000 && (
+              <div className="p-3 pb-5 text-center">
+                <Button size="sm" onClick={() => setLimit((l) => Math.min(1000, l + 24))}>
                   Show more
                 </Button>
               </div>
             )}
           </>
         ) : (
-          <Empty icon={<CircleCheck />} title={connected ? 'Nothing published yet' : 'No results yet'} action={!connected && <Button asChild variant="primary"><Link to="/accounts">Connect accounts</Link></Button>}>
+          <Empty icon={<ChartNoAxesColumn />} title={connected ? 'Nothing published yet' : 'No results yet'} action={!connected && <Button asChild variant="primary"><Link to="/accounts">Connect accounts</Link></Button>}>
             {connected ? 'Your posts appear here with their views, reach and likes.' : 'Connect your accounts, and your earlier posts and their numbers are collected for you.'}
           </Empty>
         )}
@@ -81,30 +81,14 @@ export function Videos({ accounts, account }: { accounts: AccountDto[]; account:
   );
 }
 
-function Summary({ results, account, period }: { results: ResultsDto; account: AccountDto | undefined; period: ReactNode }) {
+function Summary({ results, accounts, account, period }: { results: ResultsDto; accounts: AccountDto[]; account: AccountDto | undefined; period: ReactNode }) {
+  const [picked, setPicked] = useState<MetricKey>('views');
   const mine = results.accounts.filter((a) => (account ? a.accountId === account.id : true));
-  const total = (key: MetricKey, platform?: Platform) => add(mine.filter((a) => !platform || a.platform === platform).map((a) => a.now[key]));
   const platforms = (['youtube', 'instagram'] as const).filter((p) => mine.some((a) => a.platform === p && a.to));
   if (!platforms.length) return null;
 
-  /** Compared only when every account that counts now also has the earlier period on record. */
-  const change = (key: MetricKey): number | null => {
-    const counted = mine.filter((a) => a.now[key] !== null);
-    if (!counted.length || counted.some((a) => a.before?.[key] == null)) return null;
-    const before = add(counted.map((a) => a.before![key]))!;
-    return before > 0 ? add(counted.map((a) => a.now[key]))! / before - 1 : null;
-  };
-  const split = (key: MetricKey, show: (n: number) => string = compact) =>
-    platforms.length > 1 &&
-    platforms.map((p) => {
-      const v = total(key, p);
-      return v === null ? null : (
-        <span key={p} className="inline-flex items-center gap-1">
-          <PlatformIcon platform={p} className="size-3.5" /> {show(v)}
-        </span>
-      );
-    });
-  const [reach, impressions] = [total('reach'), total('impressions')];
+  const items = summaryStats(results, account?.id);
+  const shown = items.some((i) => i.key === picked) ? picked : 'views';
   const upTo = platforms.map((p) => {
     const last = mine.filter((a) => a.platform === p && a.to).map((a) => a.to!).sort()[0]!;
     return `${PLATFORM_NAME[p]} up to ${DateTime.fromISO(last).toFormat('d LLL')}`;
@@ -114,55 +98,43 @@ function Summary({ results, account, period }: { results: ResultsDto; account: A
     return day && DateTime.fromISO(day).toFormat('d LLL');
   };
   const starts = [since('followers') && `followers since ${since('followers')}`, since('impressions') && `impressions since ${since('impressions')}`].filter(Boolean);
+  const [from, to] = [mine.flatMap((a) => a.from ?? []).sort()[0]!, mine.flatMap((a) => a.to ?? []).sort().at(-1)!];
 
   return (
     <Card className="overflow-hidden">
       <CardHeader title={`Last ${results.days} days`} hint={`${upTo.join(', ')}${starts.length ? `. Counting ${starts.join(' and ')}` : ''}`} aside={period} />
-      <dl className="grid grid-cols-2 border-t lg:grid-cols-4">
-        <Tile icon={<Eye />} label="Views" value={total('views')} change={change('views')} days={results.days}>
-          {split('views')}
-        </Tile>
-        {/* The two platforms measure different things here, so they are never added together. */}
-        {reach === null ? (
-          <Tile icon={<Users />} label="Impressions" value={impressions} change={change('impressions')} days={results.days}>
-            How often your thumbnails were shown
-          </Tile>
-        ) : (
-          <Tile icon={<Users />} label="Reach" value={reach} change={change('reach')} days={results.days} title="Each day’s reach added up. Someone reached on two days counts twice.">
-            {impressions === null ? 'Accounts reached, day by day' : <>Instagram only. YouTube impressions: {compact(impressions)}</>}
-          </Tile>
-        )}
-        <Tile icon={<Heart />} label="Likes" value={total('likes')} change={change('likes')} days={results.days}>
-          {split('likes')}
-        </Tile>
-        <Tile icon={<UserPlus />} label="New followers" value={total('followers')} show={signed} change={change('followers')} days={results.days}>
-          {split('followers', signed)}
-        </Tile>
-      </dl>
+      <StatRow className="px-1.5" items={items} days={results.days} picked={shown} onPick={setPicked} />
+      <DayChart from={from} to={to} metric={shown} accounts={account ? [account] : accounts} single={account !== undefined} />
     </Card>
   );
 }
-const add = (list: Array<number | null>): number | null => list.reduce<number | null>((sum, v) => (v === null ? sum : (sum ?? 0) + v), null);
 
-function Tile(props: { icon: ReactNode; label: string; value: number | null; change: number | null; days: number; show?: (n: number) => string; title?: string; children?: ReactNode }) {
-  const { value, change } = props;
-  const up = change !== null && change >= 0;
+/** One line per platform, or one for the chosen account. A day without a report is a gap, never a zero. */
+function DayChart({ from, to, metric, accounts, single }: { from: string; to: string; metric: MetricKey; accounts: AccountDto[]; single: boolean }) {
+  const { data } = useAnalytics({ from, to, accountId: single ? accounts[0]!.id : undefined });
+  const lines = single
+    ? [{ key: 'only', label: METRIC_LABEL[metric], color: accountColor(accounts[0]!), ids: [accounts[0]!.id] }]
+    : (['youtube', 'instagram'] as const)
+        .map((p) => ({ key: p, label: PLATFORM_NAME[p], color: PLATFORM_COLOR[p], ids: accounts.filter((a) => a.platform === p).map((a) => a.id) }))
+        .filter((l) => data?.daily.some((d) => l.ids.includes(d.accountId) && d.metrics[metric] !== null));
+  const rows = [];
+  if (data)
+    for (let d = DateTime.fromISO(from).setLocale('en-IN'); d <= DateTime.fromISO(to); d = d.plus({ days: 1 })) {
+      const day = data.daily.filter((x) => x.date === d.toISODate());
+      rows.push({ label: d.toFormat('d LLL'), title: d.toFormat('ccc, d LLL yyyy'), ...Object.fromEntries(lines.map((l) => [l.key, add(day.filter((x) => l.ids.includes(x.accountId)).map((x) => x.metrics[metric]))])) });
+    }
+  const blank = <Skeleton className="mx-5 my-4 h-[220px] max-sm:mx-4" />;
+  if (!data) return blank;
   return (
-    <div className="-mt-px -ml-px min-w-0 border-t border-l px-4 py-3.5" title={props.title}>
-      <dt className="flex items-center gap-1.5 text-xs text-muted [&_svg]:size-3.5">
-        {props.icon} {props.label}
-      </dt>
-      <dd>
-        <span className="mt-1 flex flex-wrap items-baseline gap-x-2.5">
-          {value === null ? <span className="text-sm leading-8 text-faint">Not available</span> : <span className="text-2xl leading-8 font-semibold tracking-tight tnum">{(props.show ?? compact)(value)}</span>}
-          {change !== null && Math.abs(change) >= 0.005 && (
-            <span className={cn('inline-flex items-center gap-1 text-xs font-medium tnum', up ? 'text-good' : 'text-muted')} title={`Compared with the ${props.days} days before`}>
-              {up ? <TrendingUp className="size-3.5" aria-label="Up" /> : <TrendingDown className="size-3.5" aria-label="Down" />} {Math.round(Math.abs(change) * 100)}%
-            </span>
-          )}
-        </span>
-        <span className="mt-1 flex flex-wrap gap-x-3 text-xs text-faint tnum">{value !== null && props.children}</span>
-      </dd>
+    <div className="px-3 pt-4 pb-2 max-sm:px-1" role="img" aria-label={`${METRIC_LABEL[metric]} per day`}>
+      {lines.length > 1 && <Legend series={lines} />}
+      {lines.length ? (
+        <Suspense fallback={blank}>
+          <Lines data={rows as LineRow[]} series={lines} height={250} />
+        </Suspense>
+      ) : (
+        <p className="grid h-[250px] place-items-center text-[13px] text-muted">No daily numbers for this yet.</p>
+      )}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
 import { keepPreviousData, QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, ApiError, messageOf, toQuery } from './api.ts';
+import { useUi } from './ui-state.ts';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -172,4 +173,14 @@ export function useSaveSettings() {
     },
     onError: (err) => toast.error(messageOf(err)),
   });
+}
+
+/** Changes the look at once and remembers it on the server, so it is still there after a reload and on other devices. */
+export function useChangeTheme(): (theme: UserSettings['theme']) => void {
+  const save = useSaveSettings();
+  const setTheme = useUi((s) => s.setTheme);
+  return (theme) => {
+    setTheme(theme);
+    save.mutate({ theme });
+  };
 }

@@ -49,6 +49,16 @@ describe('connecting accounts', () => {
     expect(y1.tokenExpiresAt).toBeNull();
   });
 
+  it('goes by the real name until someone chooses another', async () => {
+    const [y1, y2, i1] = [await slot('youtube', 1), await slot('youtube', 2), await slot('instagram', 1)];
+    expect([y1.label, y2.label, i1.label]).toEqual(['Sandbox Channel One', 'Sandbox Channel Two', i1.username]);
+    await h.alice.patch(`/accounts/${y2.id}`, { label: 'Scary stories' });
+    await h.app.sql`update scc.social_accounts set name = 'Old name', label = 'Old name' where id = ${y1.id}`;
+    await h.alice.post(`/accounts/${y1.id}/check`);
+    await h.alice.post(`/accounts/${y2.id}/check`);
+    expect([(await slot('youtube', 1)).label, (await slot('youtube', 2)).label]).toEqual(['Sandbox Channel One', 'Scary stories']);
+  });
+
   it('refuses the same channel in both slots', async () => {
     await expect(connect(h, h.alice, 'youtube', 2, 0)).rejects.toMatchObject({ code: 'already_connected' });
     expect((await slot('youtube', 2)).name).toBe('Sandbox Channel Two');

@@ -37,7 +37,7 @@ export interface Stat {
 /** YouTube's detailed numbers run two or three days behind the simple ones. */
 const tooNew = (t: TargetDto) => t.publishedAt !== null && Date.now() - Date.parse(t.publishedAt) < 4 * DAY;
 
-function stat(t: TargetDto, key: MetricKey): Stat {
+export function stat(t: TargetDto, key: MetricKey): Stat {
   const m = t.metrics;
   const v = m?.[key] ?? null;
   let text = v === null ? null : compact(v);
@@ -54,12 +54,6 @@ function stat(t: TargetDto, key: MetricKey): Stat {
   };
 }
 
-/** The five numbers worth seeing at a glance. The last one differs, because Instagram has no follower count for Reels. */
-export function mainStats(t: TargetDto): Stat[] {
-  const keys: MetricKey[] =
-    t.platform === 'youtube' ? ['views', 'impressions', 'likes', 'comments', 'followers'] : ['views', 'reach', 'likes', 'comments', t.metrics?.followers == null ? 'shares' : 'followers'];
-  return keys.map((k) => stat(t, k));
-}
 export function allStats(t: TargetDto): Stat[] {
   const keys: MetricKey[] =
     t.platform === 'youtube'

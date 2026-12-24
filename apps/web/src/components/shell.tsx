@@ -17,10 +17,9 @@ import {
   Sun,
   TriangleAlert,
   Upload,
-  Users,
   X,
 } from 'lucide-react';
-import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { PlanDialog } from '@/features/plan/dialog.tsx';
 import { usePlan } from '@/features/plan/open.tsx';
@@ -29,7 +28,7 @@ import { PostSheet } from '@/features/posts/sheet.tsx';
 import { api } from '@/lib/api.ts';
 import { cn } from '@/lib/cn.ts';
 import { ago } from '@/lib/format.ts';
-import { queryClient, useAccounts, useOverview, useSaveSettings, useSystem } from '@/lib/queries.ts';
+import { queryClient, useAccounts, useChangeTheme, useOverview, useSystem } from '@/lib/queries.ts';
 import { useUi } from '@/lib/ui-state.ts';
 import { NotificationBell } from './notifications.tsx';
 import { AccountAvatar } from './platform.tsx';
@@ -50,22 +49,12 @@ const NAV_AUTO: Array<{ to: string; label: string; icon: ReactNode; count?: 'sch
   { to: '/drafts', label: 'Drafts', icon: <FileText />, count: 'drafts' },
   { to: '/media', label: 'Media Library', icon: <Images /> },
 ];
-const NAV_END = [
-  { to: '/accounts', label: 'Accounts', icon: <Users /> },
-  { to: '/settings', label: 'Settings', icon: <Settings /> },
-];
-
 export function Logo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden className={cn('size-7 shrink-0', className)}>
-      <rect width="32" height="32" rx="8" className="fill-primary" />
-      <g className="fill-on-primary">
-        <rect x="7" y="8" width="12" height="3.4" rx="1.7" />
-        <rect x="13" y="14.3" width="12" height="3.4" rx="1.7" />
-        <rect x="9" y="20.6" width="8" height="3.4" rx="1.7" />
-      </g>
-      <circle cx="22.5" cy="9.7" r="1.9" className="fill-youtube" />
-      <circle cx="20.5" cy="22.3" r="1.9" className="fill-instagram" />
+      <rect width="32" height="32" rx="9" className="fill-primary" />
+      <rect x="7.5" y="6.5" width="7.5" height="13.3" rx="2.2" className="fill-on-primary" />
+      <rect x="17" y="12.2" width="7.5" height="13.3" rx="2.2" className="fill-on-primary" opacity=".42" />
     </svg>
   );
 }
@@ -92,7 +81,7 @@ export function Shell({ me }: { me: MeDto }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
         <Banners me={me} />
-        <main id="main" className="mx-auto w-full max-w-[1480px] flex-1 px-4 pt-5 pb-28 sm:px-6 lg:pb-10">
+        <main id="main" className={cn('mx-auto w-full flex-1 px-4 pt-3 pb-28 sm:px-6 lg:px-8 lg:pt-7 lg:pb-12', pathname === '/' ? 'max-w-[1560px]' : 'max-w-[1240px]')}>
           <Suspense fallback={<PageSkeleton />}>
             <Outlet />
           </Suspense>
@@ -100,7 +89,7 @@ export function Shell({ me }: { me: MeDto }) {
       </div>
       <BottomNav onMore={() => setMore(true)} />
       <Sheet open={more} onOpenChange={setMore} title="Menu" className="max-sm:h-auto max-sm:max-h-[88dvh]">
-        <div className="flex items-center justify-between border-b px-4 py-3">
+        <div className="flex items-center justify-between px-5 pt-4 pb-2">
           <UserName me={me} />
           <SheetClose asChild>
             <Button variant="ghost" size="iconSm" aria-label="Close menu">
@@ -110,12 +99,17 @@ export function Shell({ me }: { me: MeDto }) {
         </div>
         <div className="overflow-y-auto p-2 pb-[max(12px,env(safe-area-inset-bottom))]">
           <NavList collapsed={false} />
-          <div className="mt-2 flex gap-2 border-t px-2 pt-3">
-            <ThemeButton label />
-            <Button variant="ghost" size="sm" onClick={() => void signOut()}>
-              <LogOut /> Sign out
-            </Button>
-          </div>
+          <ul className="mt-4 space-y-0.5 border-t pt-3">
+            <NavItem to="/settings" label="Settings" icon={<Settings />} collapsed={false} />
+            <li>
+              <ThemeSwitch className={item({ isActive: false })} />
+            </li>
+            <li>
+              <button className={item({ isActive: false })} onClick={() => void signOut()}>
+                <LogOut /> Sign out
+              </button>
+            </li>
+          </ul>
         </div>
       </Sheet>
       <PostSheet />
@@ -145,6 +139,7 @@ function useThemeFromSettings(me: MeDto) {
 /** C plans a post, / searches, as in other tools for heavy users. */
 function useShortcuts() {
   const plan = usePlan((s) => s.open);
+  const navigate = useNavigate();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
@@ -154,37 +149,48 @@ function useShortcuts() {
         plan();
       } else if (e.key === '/') {
         e.preventDefault();
-        document.getElementById('global-search')?.focus();
+        void navigate('/posts', { state: { find: true } });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [plan]);
+  }, [plan, navigate]);
 }
 
 function Sidebar({ me }: { me: MeDto }) {
-  const { collapsed } = useUi();
+  const { collapsed, toggleSidebar } = useUi();
   const plan = usePlan((s) => s.open);
+  const side = collapsed ? 'right' : 'bottom';
   return (
-    <aside className={cn('sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-sidebar transition-[width] duration-200 lg:flex', collapsed ? 'w-[60px]' : 'w-[232px]')}>
-      <Link to="/" className="flex h-14 items-center gap-2.5 px-4" aria-label="Social Command Center">
-        <Logo />
-        {!collapsed && <span className="text-[11px] leading-[1.2] font-semibold tracking-[0.08em]">SOCIAL<br />COMMAND CENTER</span>}
-      </Link>
-      <div className="px-3 pt-1 pb-3">
-        <Tip label={<>Plan a post (C)</>} side="right">
-          <Button variant="primary" aria-label="Plan a post" className={cn('w-full', collapsed && 'px-0')} onClick={() => plan()}>
+    <aside className={cn('sticky top-0 hidden h-dvh shrink-0 flex-col bg-sidebar transition-[width] duration-200 [--under:var(--sidebar)] lg:flex', collapsed ? 'w-16' : 'w-60')}>
+      <div className={cn('flex items-center gap-1 px-4 pt-5 pb-4', collapsed && 'flex-col gap-3 px-2')}>
+        <Link to="/" className="mr-auto flex items-center gap-2.5" aria-label="Social Command Center">
+          <Logo className={collapsed ? 'mx-1.5' : ''} />
+          {!collapsed && (
+            <span className="text-[13px] leading-[1.15] font-semibold wide">
+              Social
+              <br />
+              Command Center
+            </span>
+          )}
+        </Link>
+        <NotificationBell />
+      </div>
+      <div className={cn('flex gap-1.5 px-3 pb-5', collapsed && 'flex-col items-center')}>
+        <Tip label="Plan a post (C)" side={side}>
+          <Button variant="primary" aria-label="Plan a post" className={cn('flex-1', collapsed && 'w-10 flex-none px-0')} onClick={() => plan()}>
             <Plus /> {!collapsed && 'Plan a post'}
           </Button>
         </Tip>
+        <SearchButton side={side} filled={!collapsed} />
       </div>
       <nav aria-label="Main" className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-3 pb-3">
         <NavList collapsed={collapsed} />
       </nav>
-      <div className={cn('flex items-center gap-1 border-t p-2.5', collapsed && 'flex-col')}>
+      <div className={cn('flex items-center gap-1 p-3', collapsed && 'flex-col')}>
         <Menu>
           <MenuTrigger asChild>
-            <button className="flex min-w-0 flex-1 items-center rounded-md p-1.5 text-left hover:bg-hover" aria-label="Your profile">
+            <button className="flex min-w-0 flex-1 items-center rounded-lg p-1.5 text-left hover:bg-hover" aria-label="Your profile">
               <UserName me={me} compact={collapsed} />
             </button>
           </MenuTrigger>
@@ -195,20 +201,20 @@ function Sidebar({ me }: { me: MeDto }) {
                 <Settings /> Settings
               </Link>
             </MenuItem>
+            <MenuItem asChild>
+              <ThemeSwitch className="w-full" />
+            </MenuItem>
             <MenuSeparator />
             <MenuItem onSelect={() => void signOut()}>
               <LogOut /> Sign out
             </MenuItem>
           </MenuContent>
         </Menu>
-        <Tip label="Settings" side={collapsed ? 'right' : 'top'}>
-          <Button asChild variant="ghost" size="iconSm">
-            <Link to="/settings" aria-label="Settings">
-              <Settings />
-            </Link>
+        <Tip label={collapsed ? 'Widen the sidebar' : 'Narrow the sidebar'} side={side}>
+          <Button variant="ghost" size="iconSm" onClick={toggleSidebar} aria-label="Toggle sidebar">
+            <PanelLeft />
           </Button>
         </Tip>
-        <ThemeButton />
       </div>
     </aside>
   );
@@ -217,31 +223,21 @@ function Sidebar({ me }: { me: MeDto }) {
 function UserName({ me, compact }: { me: MeDto; compact?: boolean }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <span className="grid size-7 shrink-0 place-items-center rounded-full border border-line-strong bg-raised text-xs font-semibold">{me.user.displayName.slice(0, 1).toUpperCase()}</span>
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-fill-strong text-xs font-semibold">{me.user.displayName.slice(0, 1).toUpperCase()}</span>
       {!compact && <span className="truncate text-[13px] font-medium">{me.user.displayName}</span>}
     </span>
   );
 }
 
-function ThemeButton({ label }: { label?: boolean }) {
-  const { theme, setTheme } = useUi();
-  const save = useSaveSettings();
+function ThemeSwitch({ className, ...props }: ComponentProps<'button'>) {
+  const { theme } = useUi();
+  const change = useChangeTheme();
   const next = theme === 'dark' ? 'light' : 'dark';
-  const button = (
-    <Button
-      variant="ghost"
-      size={label ? 'sm' : 'iconSm'}
-      aria-label={`Switch to ${next} theme`}
-      onClick={() => {
-        setTheme(next);
-        save.mutate({ theme: next });
-      }}
-    >
-      {theme === 'dark' ? <Sun /> : <Moon />}
-      {label && `Use ${next} theme`}
-    </Button>
+  return (
+    <button {...props} className={className} onClick={() => change(next)}>
+      {theme === 'dark' ? <Sun /> : <Moon />} Use {next} theme
+    </button>
   );
-  return label ? button : <Tip label={`Switch to ${next} theme`}>{button}</Tip>;
 }
 
 function NavList({ collapsed }: { collapsed: boolean }) {
@@ -255,33 +251,48 @@ function NavList({ collapsed }: { collapsed: boolean }) {
           <NavItem key={n.to} {...n} collapsed={collapsed} />
         ))}
       </ul>
-      <div className={cn('mt-4', !collapsed && 'mb-1')}>
-        {collapsed ? <div className="mx-2 mb-2 border-t" /> : <h2 className="px-2.5 pb-1.5 text-xs text-faint">Channels</h2>}
-        <ul className="space-y-0.5">{accounts?.map((a) => <ChannelItem key={a.id} account={a} collapsed={collapsed} />)}</ul>
-      </div>
+      <NavGroup
+        title="Accounts"
+        collapsed={collapsed}
+        aside={
+          <Link to="/accounts" className="text-muted hover:text-text max-lg:py-2">
+            Manage
+          </Link>
+        }
+      >
+        {accounts?.map((a) => <ChannelItem key={a.id} account={a} collapsed={collapsed} />)}
+      </NavGroup>
       {system?.storage.configured && (
-        <div className="mt-4">
-          {collapsed ? <div className="mx-2 mb-2 border-t" /> : <h2 className="px-2.5 pb-1.5 text-xs text-faint">Auto-posting</h2>}
-          <ul className="space-y-0.5">
-            {NAV_AUTO.map((n) => (
-              <NavItem key={n.to} {...n} collapsed={collapsed} badge={n.count && overview ? overview.counts[n.count] || undefined : undefined} />
-            ))}
-          </ul>
+        <NavGroup title="Auto-posting" collapsed={collapsed}>
+          {NAV_AUTO.map((n) => (
+            <NavItem key={n.to} {...n} collapsed={collapsed} badge={n.count && overview ? overview.counts[n.count] || undefined : undefined} />
+          ))}
+        </NavGroup>
+      )}
+    </>
+  );
+}
+
+function NavGroup(props: { title: string; collapsed: boolean; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="mt-6">
+      {props.collapsed ? (
+        <div className="mx-2 mb-2 border-t" />
+      ) : (
+        <div className="flex items-baseline justify-between px-2.5 pb-1.5 text-xs">
+          <h2 className="text-faint">{props.title}</h2>
+          {props.aside}
         </div>
       )}
-      <ul className="mt-4 space-y-0.5">
-        {NAV_END.map((n) => (
-          <NavItem key={n.to} {...n} collapsed={collapsed} />
-        ))}
-      </ul>
-    </>
+      <ul className="space-y-0.5">{props.children}</ul>
+    </div>
   );
 }
 
 const item = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'group flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors max-lg:h-10 [&>svg]:size-4 [&>svg]:shrink-0',
-    isActive ? 'bg-hover font-medium text-text' : 'text-muted hover:bg-hover/70 hover:text-text',
+    'group flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-[13px] transition-colors max-lg:h-11 max-lg:text-sm [&>svg]:size-[17px] [&>svg]:shrink-0',
+    isActive ? 'bg-fill font-medium text-text' : 'text-muted hover:bg-hover hover:text-text',
   );
 
 function NavItem(props: { to: string; label: string; icon: ReactNode; collapsed: boolean; badge?: number }) {
@@ -289,7 +300,7 @@ function NavItem(props: { to: string; label: string; icon: ReactNode; collapsed:
     <NavLink to={props.to} end={props.to === '/'} className={item} aria-label={props.collapsed ? props.label : undefined}>
       {props.icon}
       {!props.collapsed && <span className="flex-1 truncate">{props.label}</span>}
-      {!props.collapsed && props.badge !== undefined && <span className="text-xs text-faint tnum">{props.badge}</span>}
+      {!props.collapsed && props.badge !== undefined && <span className="text-xs text-faint">{props.badge}</span>}
     </NavLink>
   );
   return <li>{props.collapsed ? <Tip label={props.label} side="right">{link}</Tip> : link}</li>;
@@ -299,7 +310,7 @@ function ChannelItem({ account: a, collapsed }: { account: AccountDto; collapsed
   const attention = a.status !== 'connected' && a.status !== 'disconnected';
   const link = (
     <NavLink to={`/channels/${a.id}`} className={item} aria-label={collapsed ? a.label : undefined}>
-      <AccountAvatar account={a} size={20} className={cn('-mx-0.5',a.status === 'disconnected' && 'opacity-50')} />
+      <AccountAvatar account={a} size={22} className={cn('-mx-[2.5px]', a.status === 'disconnected' && 'opacity-50')} />
       {!collapsed && <span className={cn('flex-1 truncate', a.status === 'disconnected' && 'text-faint')}>{a.label}</span>}
       {!collapsed && attention && <TriangleAlert className="text-bad" aria-label="Needs attention" />}
     </NavLink>
@@ -307,51 +318,37 @@ function ChannelItem({ account: a, collapsed }: { account: AccountDto; collapsed
   return <li>{collapsed ? <Tip label={a.label} side="right">{link}</Tip> : link}</li>;
 }
 
+/** Opens the posts with the cursor in their search field. */
+const SearchButton = ({ side, filled }: { side?: 'right' | 'bottom'; filled?: boolean }) => (
+  <Tip label="Search posts (/)" side={side}>
+    <Button asChild variant={filled ? 'secondary' : 'ghost'} size="icon">
+      <Link to="/posts" state={{ find: true }} aria-label="Search posts">
+        <Search />
+      </Link>
+    </Button>
+  </Tip>
+);
+
+/** Phones only. Larger screens have all of this in the sidebar. */
 function Topbar() {
-  const toggle = useUi((s) => s.toggleSidebar);
-  const navigate = useNavigate();
-  const input = useRef<HTMLInputElement>(null);
   return (
-    <div className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-bg/90 px-4 backdrop-blur-md sm:px-6 lg:px-4">
-      <Tip label="Collapse sidebar" side="bottom">
-        <Button variant="ghost" size="iconSm" className="hidden lg:inline-flex" onClick={toggle} aria-label="Toggle sidebar">
-          <PanelLeft />
-        </Button>
-      </Tip>
-      <Link to="/" className="mr-1 lg:hidden" aria-label="Social Command Center">
+    <div className="sticky top-0 z-30 flex h-14 items-center gap-3 bg-bg/90 px-4 backdrop-blur-md sm:px-6 lg:hidden">
+      <Link to="/" aria-label="Social Command Center">
         <Logo />
       </Link>
-      <form
-        role="search"
-        className="relative w-full max-w-sm"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const q = input.current?.value.trim();
-          void navigate(q ? `/posts?search=${encodeURIComponent(q)}` : '/posts');
-          input.current?.blur();
-        }}
-      >
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-faint" />
-        <input
-          ref={input}
-          id="global-search"
-          type="search"
-          placeholder="Search posts"
-          aria-label="Search posts"
-          className="h-8 w-full rounded-md border border-transparent bg-hover pr-8 pl-8 text-[13px] placeholder:text-faint hover:border-line-strong focus:border-focus focus:outline-none max-sm:text-base"
-        />
-      </form>
-      <div className="flex-1" />
-      <NotificationBell />
+      <div className="ml-auto flex items-center gap-1">
+        <SearchButton side="bottom" />
+        <NotificationBell />
+      </div>
     </div>
   );
 }
 
 function BottomNav({ onMore }: { onMore: () => void }) {
   const plan = usePlan((s) => s.open);
-  const cell = ({ isActive }: { isActive: boolean }) => cn('flex flex-1 flex-col items-center gap-1 pt-2 text-[10.5px] [&_svg]:size-5', isActive ? 'text-text' : 'text-faint');
+  const cell = ({ isActive }: { isActive: boolean }) => cn('flex flex-1 flex-col items-center gap-1 pt-2.5 text-[11px] [&_svg]:size-[21px]', isActive ? 'font-medium text-text' : 'text-faint');
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar/95 pb-[max(8px,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex bg-sidebar/95 shadow-[0_-1px_0_var(--line)] pb-[max(8px,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
       <NavLink to="/" end className={cell}>
         <CalendarDays /> Calendar
       </NavLink>
@@ -359,7 +356,7 @@ function BottomNav({ onMore }: { onMore: () => void }) {
         <Rows3 /> Posts
       </NavLink>
       <button aria-label="Plan a post" className="flex flex-1 items-center justify-center pt-1.5" onClick={() => plan()}>
-        <span className="grid size-11 place-items-center rounded-xl bg-primary text-on-primary">
+        <span className="grid h-10 w-12 place-items-center rounded-xl bg-primary text-on-primary">
           <Plus className="size-5" />
         </span>
       </button>
@@ -379,12 +376,12 @@ function Banners({ me }: { me: MeDto }) {
   return (
     <>
       {me.sandbox && (
-        <div role="status" className="flex items-center justify-center gap-2 border-b border-busy/30 bg-busy-soft px-4 py-1.5 text-center text-xs font-medium text-busy">
+        <div role="status" className="flex items-center justify-center gap-2 bg-busy-soft px-4 py-1.5 text-center text-xs font-medium text-busy">
           <FlaskConical className="size-3.5 shrink-0" /> Sandbox mode. Accounts are simulated and nothing is posted to YouTube or Instagram.
         </div>
       )}
       {offline && (
-        <div role="alert" className="flex items-center justify-center gap-2 border-b border-bad/30 bg-bad-soft px-4 py-1.5 text-center text-xs text-bad">
+        <div role="alert" className="flex items-center justify-center gap-2 bg-bad-soft px-4 py-1.5 text-center text-xs text-bad">
           <TriangleAlert className="size-3.5 shrink-0" />
           <span>
             The background worker is not running{system.worker.lastSeenAt ? ` (last seen ${ago(system.worker.lastSeenAt)})` : ''}. Reminders, new numbers and automatic posts wait until it is back.{' '}

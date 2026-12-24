@@ -17,23 +17,14 @@ import { PlatformIcon } from '@/components/platform.tsx';
 import { signOut } from '@/components/shell.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { Field, Input, Segmented, Select, SwitchRow } from '@/components/ui/fields.tsx';
-import { Card, CardHeader, LoadError, PageHeader, Skeleton } from '@/components/ui/misc.tsx';
+import { LoadError, PageHeader, Skeleton } from '@/components/ui/misc.tsx';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/overlays.tsx';
 import { copyText } from '@/features/posts/actions.tsx';
 import { api, messageOf } from '@/lib/api.ts';
 import { cn } from '@/lib/cn.ts';
 import { ago, bytes } from '@/lib/format.ts';
-import { queryClient, useMe, useSaveSettings, useSystem } from '@/lib/queries.ts';
+import { queryClient, useChangeTheme, useMe, useSaveSettings, useSystem } from '@/lib/queries.ts';
 import { useUi } from '@/lib/ui-state.ts';
-
-const SECTIONS = [
-  ['profile', 'Profile'],
-  ['scheduling', 'Time and scheduling'],
-  ['youtube', 'YouTube defaults'],
-  ['notifications', 'Notifications'],
-  ['appearance', 'Appearance'],
-  ['system', 'System status'],
-] as const;
 
 export default function Settings() {
   const { data: me } = useMe();
@@ -49,32 +40,26 @@ export default function Settings() {
   return (
     <>
       <PageHeader title="Settings" sub="Changes are saved as you make them." />
-      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[180px_minmax(0,680px)]">
-        <nav aria-label="Settings sections" className="sticky top-[76px] space-y-0.5 max-lg:hidden">
-          {SECTIONS.filter(([id]) => auto || id !== 'youtube').map(([id, label]) => (
-            <a key={id} href={`#${id}`} className={cn('block rounded-md px-2.5 py-1.5 text-[13px] text-muted hover:bg-hover hover:text-text', hash === `#${id}` && 'bg-hover text-text')}>
-              {label}
-            </a>
-          ))}
-        </nav>
-        <div className="space-y-5">
+      <div className="max-w-[960px] divide-y">
           <Profile name={me.user.displayName} email={me.user.email} />
           <Scheduling settings={me.settings} auto={auto} />
           {auto && <YoutubeDefaults settings={me.settings} />}
           <Notifications settings={me.settings} />
           <Appearance />
           <System />
-        </div>
       </div>
     </>
   );
 }
 
 const Section = ({ id, title, hint, children }: { id: string; title: string; hint?: string; children: ReactNode }) => (
-  <Card id={id} className="scroll-mt-20">
-    <CardHeader title={title} hint={hint} />
-    <div className="px-4 pt-1 pb-4">{children}</div>
-  </Card>
+  <section id={id} className="grid scroll-mt-16 grid-cols-1 gap-x-10 gap-y-4 py-8 first:pt-2 lg:grid-cols-[240px_minmax(0,1fr)]">
+    <div>
+      <h2 className="text-[15px] font-semibold">{title}</h2>
+      {hint && <p className="mt-1 text-[13px] leading-relaxed text-muted">{hint}</p>}
+    </div>
+    <div className="min-w-0">{children}</div>
+  </section>
 );
 
 function Profile({ name, email }: { name: string; email: string }) {
@@ -111,7 +96,7 @@ function Profile({ name, email }: { name: string; email: string }) {
         <Field label="New password" className="flex-1">{(ids) => <Input {...ids} type="password" autoComplete="new-password" minLength={8} placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>
         <Button type="submit" disabled={password.length < 8}>Change</Button>
       </form>
-      <Button variant="ghost" size="sm" className="mt-4 -ml-2" onClick={() => void signOut()}>
+      <Button size="sm" className="mt-6" onClick={() => void signOut()}>
         <LogOut /> Sign out
       </Button>
     </Section>
@@ -156,7 +141,7 @@ function TimezonePicker({ value, onChange, ...ids }: { value: string; onChange: 
   return (
     <Popover onOpenChange={(o) => !o && setSearch('')}>
       <PopoverTrigger asChild>
-        <button {...ids} className="flex h-9 w-full items-center justify-between rounded-md border border-line-strong bg-bg px-3 text-left text-[13px] hover:border-faint/60">
+        <button {...ids} className="flex h-9 w-full items-center justify-between rounded-lg bg-fill px-3 text-left text-[13px] hover:bg-fill-strong">
           <span className="truncate">{pretty(value)}</span>
           <span className="text-xs text-faint">{zoneLabel(value)}</span>
         </button>
@@ -169,7 +154,7 @@ function TimezonePicker({ value, onChange, ...ids }: { value: string; onChange: 
         <div className="max-h-64 overflow-y-auto p-1">
           {shown.map((z) => (
             <PopoverClose key={z} asChild>
-              <button className={cn('flex w-full justify-between gap-3 rounded-[5px] px-2.5 py-1.5 text-left text-[13px] hover:bg-hover', z === value && 'bg-hover')} onClick={() => onChange(z)}>
+              <button className={cn('flex w-full justify-between gap-3 rounded-[7px] px-2.5 py-1.5 text-left text-[13px] hover:bg-hover', z === value && 'bg-hover')} onClick={() => onChange(z)}>
                 <span className="truncate">{pretty(z)}</span>
                 <span className="shrink-0 text-xs text-faint">{zoneLabel(z)}</span>
               </button>
@@ -215,7 +200,8 @@ function Notifications({ settings }: { settings: UserSettings }) {
 }
 
 function Appearance() {
-  const { theme, setTheme } = useUi();
+  const { theme } = useUi();
+  const setTheme = useChangeTheme();
   return (
     <Section id="appearance" title="Appearance">
       <Segmented label="Theme" value={theme} onChange={setTheme} options={[{ value: 'dark', label: <><Moon /> Dark</> }, { value: 'light', label: <><Sun /> Light</> }]} />
@@ -260,7 +246,7 @@ function PlatformRow({ platform, status }: { platform: 'youtube' | 'instagram'; 
       {status.configured ? 'App credentials are set.' : 'Needed to show your earlier posts and their numbers.'}
       <span className="mt-2 flex items-center gap-2 text-xs">
         <span className="text-faint">Redirect URI</span>
-        <code className="min-w-0 truncate rounded bg-hover px-1.5 py-0.5 font-mono text-2xs">{status.redirectUri}</code>
+        <code className="min-w-0 truncate rounded bg-fill px-1.5 py-0.5 font-mono text-2xs">{status.redirectUri}</code>
         <Button variant="ghost" size="xs" aria-label={`Copy ${PLATFORM_NAME[platform]} redirect URI`} onClick={() => void copyText(status.redirectUri, 'Redirect URI')}>
           <Copy />
         </Button>

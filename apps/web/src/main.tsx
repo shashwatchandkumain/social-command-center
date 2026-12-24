@@ -13,14 +13,16 @@ function Toasts() {
     <Toaster
       theme={theme}
       position="top-center"
-      offset={{ top: 66 }}
+      offset={{ top: 20 }}
       mobileOffset={{ top: 66 }}
-      toastOptions={{ style: { background: 'var(--raised)', border: '1px solid var(--line-strong)', color: 'var(--text)', fontFamily: 'inherit' } }}
+      toastOptions={{ style: { background: 'var(--raised)', border: 'none', boxShadow: 'var(--shadow)', borderRadius: 11, color: 'var(--text)', fontFamily: 'inherit' } }}
     />
   );
 }
 
 preload();
+// Coming back with the Back button from Google's or Meta's page would show this one frozen mid-click.
+window.addEventListener('pageshow', (e) => e.persisted && window.location.reload());
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={queryClient}>
     <TipProvider delayDuration={350}>

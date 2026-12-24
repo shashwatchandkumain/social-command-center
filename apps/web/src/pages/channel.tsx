@@ -1,18 +1,20 @@
 import type { AccountDto, TargetDto } from '@scc/shared';
 import { PLATFORM_NAME } from '@scc/shared';
-import { CalendarDays, CircleCheck, Clock, ExternalLink, List, Plug } from 'lucide-react';
+import { CalendarDays, CircleCheck, ExternalLink, List, Plug } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { AccountAvatar, ConnectionStatus } from '@/components/platform.tsx';
+import { AccountAvatar, ConnectionStatus, handleOf } from '@/components/platform.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { Segmented } from '@/components/ui/fields.tsx';
-import { Card, CardHeader, Empty, LoadError, Notice, Skeleton, SkeletonRows } from '@/components/ui/misc.tsx';
+import { Card, CardHeader, Empty, LoadError, Notice, Skeleton, SkeletonRows, useTitle } from '@/components/ui/misc.tsx';
 import { CalendarView } from '@/features/calendar/calendar-view.tsx';
 import { useConnect } from '@/features/accounts/actions.tsx';
 import { PlanButton } from '@/features/plan/open.tsx';
-import { PostRow } from '@/features/posts/row.tsx';
+import { ListHead, PostList } from '@/features/posts/list.tsx';
+import { StatRow } from '@/features/results/parts.tsx';
+import { summaryStats } from '@/features/results/summary.tsx';
 import { compact, plural, useDates } from '@/lib/format.ts';
-import { useAccounts, useTargets } from '@/lib/queries.ts';
+import { useAccounts, useResults, useTargets } from '@/lib/queries.ts';
 
 /** One channel on its own: what is scheduled and what went out, as lists or on a calendar. */
 export default function Channel() {
@@ -20,6 +22,7 @@ export default function Channel() {
   const [params, setParams] = useSearchParams();
   const { data: accounts, error, refetch } = useAccounts();
   const account = accounts?.find((a) => a.id === id);
+  useTitle(account?.label);
   if (error && !accounts) return <LoadError error={error} retry={() => void refetch()} />;
   if (!accounts) return <Skeleton className="h-[60dvh] w-full rounded-xl" />;
   if (!account)
@@ -53,28 +56,29 @@ function Header({ account: a }: { account: AccountDto }) {
   const connect = useConnect();
   return (
     <>
-      <header className="mb-5 flex flex-wrap items-center gap-4">
-        <AccountAvatar account={a} size={52} />
+      <header className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-4 max-sm:gap-x-4">
+        <AccountAvatar account={a} size={64} />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-semibold tracking-tight">{a.label}</h1>
+          <h1 className="truncate text-[28px] leading-9 font-semibold wide max-sm:text-2xl">{a.label}</h1>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
-            <span>{a.name ? `${PLATFORM_NAME[a.platform]} · ${a.username ?? a.name}` : PLATFORM_NAME[a.platform]}</span>
+            <span>{handleOf(a) ?? PLATFORM_NAME[a.platform]}</span>
             {a.followersCount !== null && (
-              <span className="tnum">
-                {compact(a.followersCount)} {a.platform === 'youtube' ? 'subscribers' : 'followers'}
+              <span>
+                <b className="font-semibold text-text">{compact(a.followersCount)}</b> {a.platform === 'youtube' ? 'subscribers' : 'followers'}
               </span>
             )}
-            <ConnectionStatus status={a.status} />
+            {a.status !== 'connected' && <ConnectionStatus status={a.status} />}
           </p>
         </div>
         {a.profileUrl && (
           <Button asChild>
             <a href={a.profileUrl} target="_blank" rel="noreferrer">
-              <ExternalLink /> <span className="max-sm:sr-only">Open on {PLATFORM_NAME[a.platform]}</span>
+              <ExternalLink /> Open<span className="max-sm:sr-only"> on {PLATFORM_NAME[a.platform]}</span>
             </a>
           </Button>
         )}
       </header>
+      <Numbers account={a} />
       {a.status !== 'connected' && (
         <Notice
           tone={a.status === 'disconnected' ? 'info' : 'bad'}
@@ -92,6 +96,18 @@ function Header({ account: a }: { account: AccountDto }) {
   );
 }
 
+/** The last four weeks of this account at a glance. */
+function Numbers({ account }: { account: AccountDto }) {
+  const { data } = useResults(28);
+  const mine = data?.accounts.find((a) => a.accountId === account.id);
+  if (!mine?.to) return null;
+  return (
+    <Card className="mb-6 px-1.5 py-1.5" aria-label="Last 28 days">
+      <StatRow days={28} items={summaryStats(data!, account.id).map((s) => ({ ...s, label: `${s.label}, 28 days`, note: undefined }))} />
+    </Card>
+  );
+}
+
 function Lists({ account }: { account: AccountDto }) {
   const [limit, setLimit] = useState(30);
   const dates = useDates();
@@ -105,52 +121,51 @@ function Lists({ account }: { account: AccountDto }) {
     return [...map.values()];
   }, [posted.data, dates]);
 
+  const open = () => <PlanButton size="sm" request={{ accounts: [account.id] }} />;
+  const count = (n: number | undefined) => <span className="text-xs text-faint">{n}</span>;
   return (
-    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+    <div className="space-y-6">
       {failed.data && failed.data.items.length > 0 && (
-        <Card className="overflow-hidden border-bad/40 xl:col-span-2">
-          <CardHeader title="Needs your attention" aside={<span className="text-xs text-faint tnum">{failed.data.total}</span>} />
-          <div className="divide-y pb-1">{failed.data.items.map((t) => <PostRow key={t.id} target={t} showAccount={false} showStatus={false} />)}</div>
+        <Card className="pb-1.5">
+          <CardHeader title="Needs your attention" aside={count(failed.data.total)} />
+          <PostList items={failed.data.items} showAccount={false} />
         </Card>
       )}
-      <Card className="overflow-hidden">
-        <CardHeader title={`Upcoming ${noun}`} aside={<span className="text-xs text-faint tnum">{planned.data?.total ?? ''}</span>} />
+      <Card className="pb-1.5">
+        <CardHeader title="Upcoming" aside={count(planned.data?.total)} />
         {planned.error && !planned.data ? (
           <LoadError error={planned.error} retry={() => void planned.refetch()} />
         ) : !planned.data ? (
-          <SkeletonRows rows={4} />
+          <SkeletonRows rows={2} />
         ) : planned.data.items.length ? (
-          <div className="divide-y pb-1">{planned.data.items.map((t) => <PostRow key={t.id} target={t} showAccount={false} />)}</div>
+          <PostList items={planned.data.items} showAccount={false} />
         ) : (
-          <Empty icon={<Clock />} title="Nothing planned" className="py-10" action={<PlanButton size="sm" request={{ accounts: [account.id] }} />}>
-            Upcoming {noun} for {account.label} appear here.
-          </Empty>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-4 text-[13px] text-muted max-sm:px-4">
+            Nothing planned for {account.label} yet. {open()}
+          </div>
         )}
       </Card>
-      <Card className="overflow-hidden">
-        <CardHeader title={`Posted ${noun}`} aside={<span className="text-xs text-faint tnum">{posted.data?.total ?? ''}</span>} />
+      <Card className="pb-1.5">
+        <CardHeader title="Posted" aside={count(posted.data?.total)} />
         {posted.error && !posted.data ? (
           <LoadError error={posted.error} retry={() => void posted.refetch()} />
         ) : !posted.data ? (
           <SkeletonRows rows={4} />
         ) : days.length ? (
           <>
+            <ListHead />
             {days.map((posts) => (
-              <section key={posts[0]!.id} className="border-t">
-                <h3 className="flex items-baseline justify-between bg-hover/40 px-4 py-1.5 text-xs font-medium">
+              <section key={posts[0]!.id} className="border-t pt-1 pb-1.5">
+                <h3 className="px-5 pt-2.5 pb-1 text-[13px] font-semibold max-sm:px-4">
                   {dates.day(posts[0]!.publishedAt!)}
-                  <span className="font-normal text-faint">{plural(posts.length, 'post')}</span>
+                  <span className="ml-2 font-normal text-faint">{plural(posts.length, 'post')}</span>
                 </h3>
-                <div className="divide-y">
-                  {posts.map((t) => (
-                    <PostRow key={t.id} target={t} showStatus={false} showAccount={false} when={dates.time(t.publishedAt!)} />
-                  ))}
-                </div>
+                <PostList head={false} items={posts} showAccount={false} when={(t) => dates.time(t.publishedAt!)} />
               </section>
             ))}
-            {posted.data.total > posted.data.items.length && (
-              <div className="border-t p-3 text-center">
-                <Button size="sm" onClick={() => setLimit((l) => Math.min(500, l + 30))}>
+            {posted.data.total > posted.data.items.length && limit < 1000 && (
+              <div className="p-3 text-center">
+                <Button size="sm" onClick={() => setLimit((l) => Math.min(1000, l + 30))}>
                   Show more
                 </Button>
               </div>

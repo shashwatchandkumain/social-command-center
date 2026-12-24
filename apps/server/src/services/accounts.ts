@@ -169,9 +169,12 @@ export async function completeConnect(
   return { accountId: account.id, name: profile.name, status, statusReason: blocker };
 }
 
+/** A slot nobody has named goes by its real name, and keeps following it. A name chosen by hand stays. */
 export async function saveProfile(sql: Db, accountId: string, p: ProfileInfo): Promise<void> {
   await sql`
     update scc.social_accounts set
+      label = case when label ~ '^(YouTube Channel|Instagram Account) [0-9]+$' or label = left(case platform when 'instagram' then coalesce(username, name) else name end, 60)
+        then left(case platform when 'instagram' then coalesce(${p.username}, ${p.name}) else ${p.name} end, 60) else label end,
       platform_account_id = ${p.platformAccountId}, name = ${p.name}, username = ${p.username}, avatar_url = ${p.avatarUrl},
       profile_url = ${p.profileUrl}, account_type = ${p.accountType}, followers_count = ${p.followersCount},
       metadata = ${JSON.stringify(p.metadata)}::text::jsonb

@@ -238,7 +238,7 @@ function Grid({ items, onOpen, onDelete }: ListProps) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
       {items.map((m) => (
-        <li key={m.id} className="group relative overflow-hidden rounded-xl border bg-surface transition-colors hover:border-line-strong">
+        <li key={m.id} className="group relative overflow-hidden rounded-xl bg-surface transition-colors hover:bg-raised">
           <div className="relative aspect-video border-b bg-raised">
             <Picture url={m.posterUrl} kind={m.kind === 'video' ? 'video' : 'image'} className="object-contain" />
             {m.kind === 'video' && (
@@ -248,7 +248,7 @@ function Grid({ items, onOpen, onDelete }: ListProps) {
                 </span>
               </span>
             )}
-            {m.durationSeconds !== null && <span className="absolute right-1.5 bottom-1.5 rounded-[4px] bg-black/75 px-1 text-[10px] leading-4 text-white tnum">{duration(m.durationSeconds)}</span>}
+            {m.durationSeconds !== null && <span className="absolute right-1.5 bottom-1.5 rounded-[4px] bg-black/75 px-1 text-[10px] leading-4 text-white">{duration(m.durationSeconds)}</span>}
           </div>
           <div className="flex items-start gap-1 p-2.5">
             <div className="min-w-0 flex-1">
@@ -294,11 +294,11 @@ function Table({ items, onOpen, onDelete }: ListProps) {
               </td>
               <td className="py-2 pr-4 pl-2">
                 <button className="block max-w-full truncate text-left font-medium" onClick={() => onOpen(m)}>{m.fileName}</button>
-                {m.durationSeconds !== null && <span className="text-xs text-faint tnum">{duration(m.durationSeconds)}</span>}
+                {m.durationSeconds !== null && <span className="text-xs text-faint">{duration(m.durationSeconds)}</span>}
               </td>
-              <td className="text-muted tnum max-sm:hidden">{bytes(m.sizeBytes)}</td>
-              <td className="text-muted tnum max-lg:hidden">{m.width ? `${m.width} × ${m.height}` : 'Unknown'}</td>
-              <td className="text-muted tnum max-md:hidden">{dates.date(m.createdAt)}</td>
+              <td className="text-muted max-sm:hidden">{bytes(m.sizeBytes)}</td>
+              <td className="text-muted max-lg:hidden">{m.width ? `${m.width} × ${m.height}` : 'Unknown'}</td>
+              <td className="text-muted max-md:hidden">{dates.date(m.createdAt)}</td>
               <td className="text-xs text-muted max-md:hidden"><Use m={m} /></td>
               <td className="pr-2 text-right"><FileMenu m={m} onDelete={onDelete} /></td>
             </tr>
@@ -332,14 +332,14 @@ function Details({ item, onClose, onDelete }: { item: MediaDto | null; onClose: 
         </SheetClose>
       </div>
       <div className="flex-1 overflow-y-auto p-5">
-        <div className="grid max-h-[46dvh] place-items-center overflow-hidden rounded-xl border bg-black">
+        <div className="grid max-h-[46dvh] place-items-center overflow-hidden rounded-xl bg-black">
           {m.kind === 'video' && m.url ? <video src={m.url} poster={m.posterUrl ?? undefined} controls playsInline preload="metadata" className="max-h-[46dvh] w-full" /> : <img src={m.url ?? m.posterUrl ?? ''} alt={m.fileName} className="max-h-[46dvh] object-contain" />}
         </div>
         <dl className="mt-5 divide-y text-[13px]">
           {facts.map(([k, v]) => (
             <div key={k} className="flex justify-between gap-4 py-2">
               <dt className="text-faint">{k}</dt>
-              <dd className="text-right tnum">{v}</dd>
+              <dd className="text-right">{v}</dd>
             </div>
           ))}
           <div className="flex justify-between gap-4 py-2">

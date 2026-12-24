@@ -34,7 +34,7 @@ export function TagInput(props: {
     }
   };
   return (
-    <div className={cn('flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-line-strong bg-bg px-2 py-1.5 focus-within:border-focus', props['aria-invalid'] && 'border-bad')}>
+    <div className={cn('flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-transparent bg-fill px-2 py-1.5 focus-within:border-focus', props['aria-invalid'] && 'border-bad')}>
       {props.value.map((t, i) => (
         <span key={t} className="flex h-6 max-w-full items-center gap-1 rounded-[5px] border bg-raised pr-0.5 pl-2 text-xs">
           <span className="truncate">{props.prefix}{t}</span>

@@ -4,8 +4,8 @@ import { useState, type ComponentProps, type ReactNode } from 'react';
 import { cn } from '@/lib/cn.ts';
 import { Button } from './button.tsx';
 
-const scrim = 'fixed inset-0 z-50 bg-black/55 animate-fade backdrop-blur-[2px]';
-const pop = 'z-50 rounded-lg border border-line-strong bg-raised shadow-pop animate-in outline-none';
+const scrim = 'fixed inset-0 z-50 bg-black/60 animate-fade';
+const pop = 'z-50 rounded-lg bg-raised shadow-pop animate-in outline-none';
 
 export function Dialog(props: {
   open: boolean;
@@ -15,23 +15,26 @@ export function Dialog(props: {
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  /** Something has been typed, so a click next to the dialog does not throw it away. */
+  keep?: boolean;
 }) {
   return (
     <D.Root open={props.open} onOpenChange={props.onOpenChange}>
       <D.Portal>
         <D.Overlay className={scrim} />
         <D.Content
+          onInteractOutside={(e) => props.keep && e.preventDefault()}
           {...(props.description ? {} : { 'aria-describedby': undefined })}
           className={cn(
-            'fixed z-50 flex flex-col border-line-strong bg-surface shadow-pop outline-none',
-            'max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[92dvh] max-sm:rounded-t-xl max-sm:border-t max-sm:animate-sheet-up',
-            'sm:top-1/2 sm:left-1/2 sm:max-h-[86dvh] sm:w-[min(540px,calc(100vw-32px))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border sm:animate-fade',
+            'fixed z-50 flex flex-col bg-surface shadow-pop outline-none [--under:var(--surface)]',
+            'max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[92dvh] max-sm:rounded-t-2xl max-sm:animate-sheet-up',
+            'sm:top-1/2 sm:left-1/2 sm:max-h-[86dvh] sm:w-[min(540px,calc(100vw-32px))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:animate-fade',
             props.className,
           )}
         >
-          <header className="flex items-start gap-3 px-5 pt-5 pb-3">
+          <header className="flex items-start gap-3 px-6 pt-6 pb-4 max-sm:px-5">
             <div className="min-w-0 flex-1">
-              <D.Title className="text-base font-semibold tracking-tight">{props.title}</D.Title>
+              <D.Title className="text-lg leading-6 font-semibold wide">{props.title}</D.Title>
               {props.description && <D.Description className="mt-1 text-[13px] text-muted">{props.description}</D.Description>}
             </div>
             <D.Close asChild>
@@ -40,8 +43,8 @@ export function Dialog(props: {
               </Button>
             </D.Close>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1 pb-5">{props.children}</div>
-          {props.footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t px-5 py-3.5 pb-[max(14px,env(safe-area-inset-bottom))]">{props.footer}</footer>}
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-6 max-sm:px-5">{props.children}</div>
+          {props.footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t px-6 py-4 max-sm:px-5 max-sm:[&>button]:h-11 max-sm:[&>button]:flex-1 pb-[max(14px,env(safe-area-inset-bottom))]">{props.footer}</footer>}
         </D.Content>
       </D.Portal>
     </D.Root>
@@ -57,9 +60,9 @@ export function Sheet(props: { open: boolean; onOpenChange: (open: boolean) => v
         <D.Content
           aria-describedby={undefined}
           className={cn(
-            'fixed z-50 flex flex-col border-line-strong bg-surface shadow-pop outline-none',
-            'max-sm:inset-x-0 max-sm:bottom-0 max-sm:h-[90dvh] max-sm:rounded-t-xl max-sm:border-t max-sm:animate-sheet-up',
-            'sm:inset-y-0 sm:right-0 sm:w-[min(480px,100vw)] sm:border-l sm:animate-sheet',
+            'fixed z-50 flex flex-col bg-surface shadow-pop outline-none [--under:var(--surface)]',
+            'max-sm:inset-x-0 max-sm:bottom-0 max-sm:h-[90dvh] max-sm:rounded-t-2xl max-sm:animate-sheet-up',
+            'sm:inset-y-0 sm:right-0 sm:w-[min(480px,100vw)] sm:animate-sheet',
             props.className,
           )}
         >
@@ -86,8 +89,8 @@ export function Confirm(props: {
     <AlertDialog.Root open={props.open} onOpenChange={props.onOpenChange}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className={scrim} />
-        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(420px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-line-strong bg-surface p-5 shadow-pop outline-none animate-fade">
-          <AlertDialog.Title className="text-base font-semibold tracking-tight">{props.title}</AlertDialog.Title>
+        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(420px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-surface p-6 shadow-pop outline-none animate-fade">
+          <AlertDialog.Title className="text-lg leading-6 font-semibold wide">{props.title}</AlertDialog.Title>
           <AlertDialog.Description asChild>
             <div className="mt-2 text-[13px] leading-relaxed text-muted">{props.body}</div>
           </AlertDialog.Description>
@@ -132,7 +135,7 @@ export function MenuItem({ className, danger, ...props }: ComponentProps<typeof 
   return (
     <DropdownMenu.Item
       className={cn(
-        'flex cursor-pointer items-center gap-2.5 rounded-[5px] px-2.5 py-[7px] text-[13px] outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-40 data-highlighted:bg-hover [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-faint',
+        'flex cursor-pointer items-center gap-2.5 rounded-[7px] px-2.5 py-2 text-[13px] outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-40 data-highlighted:bg-hover [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-faint',
         danger && 'text-bad [&_svg]:text-bad',
         className,
       )}
@@ -159,7 +162,7 @@ export function Tip({ label, side = 'top', children }: { label: ReactNode; side?
     <T.Root>
       <T.Trigger asChild>{children}</T.Trigger>
       <T.Portal>
-        <T.Content side={side} sideOffset={6} collisionPadding={8} className="z-[60] max-w-64 rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs text-text shadow-pop animate-in">
+        <T.Content side={side} sideOffset={6} collisionPadding={8} className="z-[60] max-w-64 rounded-md bg-raised px-2.5 py-1.5 text-xs text-text shadow-pop animate-in">
           {label}
         </T.Content>
       </T.Portal>

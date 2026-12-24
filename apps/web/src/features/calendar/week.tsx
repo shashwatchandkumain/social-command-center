@@ -1,17 +1,15 @@
 import type { AccountDto, TargetDto } from '@scc/shared';
 import { Plus } from 'lucide-react';
-import { AccountAvatar } from '@/components/platform.tsx';
+import { AccountAvatar, handleOf } from '@/components/platform.tsx';
 import { useOpenPost } from '@/features/posts/sheet-link.ts';
 import { can, describeStatus, momentOf } from '@/features/posts/status.tsx';
-import { Picture } from '@/features/posts/thumb.tsx';
+import { PostThumb } from '@/features/posts/thumb.tsx';
 import { cn } from '@/lib/cn.ts';
 import { compact, useDates } from '@/lib/format.ts';
 import { weekday } from './month.tsx';
 import { DayNumber, dragProps, PostLine, useDrop, Views, viewsOf, type ByDay, type DayActions } from './pieces.tsx';
 
 type Props = { days: string[]; date: string; setDate: (day: string) => void; accounts: AccountDto[]; byDay: ByDay; narrow: boolean } & DayActions;
-
-const handle = (a: AccountDto) => (a.username ? `@${a.username.replace(/^@/, '')}` : a.name);
 
 /** An account per row and a day per column, so a gap in anyone's week is an empty box. */
 export function WeekBoard(props: Props) {
@@ -20,8 +18,8 @@ export function WeekBoard(props: Props) {
   const today = dates.today();
   if (narrow) return <WeekByDay {...props} />;
   return (
-    <div className="overflow-x-auto rounded-xl border bg-surface">
-      <div className="grid min-w-[980px] grid-cols-[148px_repeat(7,minmax(0,1fr))]" role="table" aria-label="Posts by account and day">
+    <div className="overflow-x-auto rounded-xl bg-surface [--under:var(--surface)]">
+      <div className="grid min-w-[980px] grid-cols-[164px_repeat(7,minmax(0,1fr))]" role="table" aria-label="Posts by account and day">
         <div className="contents" role="row">
           <span className="sticky left-0 z-10 border-b bg-surface" role="columnheader" aria-label="Account" />
           {days.map((d) => (
@@ -39,13 +37,13 @@ export function WeekBoard(props: Props) {
           const line = i > 0 && 'border-t';
           return (
             <div key={a.id} className="contents" role="row">
-              <div role="rowheader" className={cn('sticky left-0 z-10 flex flex-col gap-2 bg-surface p-3', line)}>
-                <AccountAvatar account={a} size={32} />
+              <div role="rowheader" className={cn('sticky left-0 z-10 flex flex-col gap-2 bg-surface p-4', line)}>
+                <AccountAvatar account={a} size={36} />
                 <span className="min-w-0">
-                  <span className="block truncate text-[13px] font-medium">{a.label}</span>
-                  {handle(a) && <span className="block truncate text-xs text-faint">{handle(a)}</span>}
+                  <span className="block truncate text-[13px] font-semibold">{a.label}</span>
+                  {handleOf(a) && handleOf(a)!.replace('@', '') !== a.label && <span className="block truncate text-xs text-faint">{handleOf(a)}</span>}
                 </span>
-                <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted tnum">
+                <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
                   {out.length} posted
                   {viewsOf(out) > 0 && <Views n={viewsOf(out)} className="text-xs" />}
                 </span>
@@ -95,20 +93,18 @@ function Card({ target: t }: { target: TargetDto }) {
       {...dragProps([t])}
       onClick={() => open(t.id)}
       title={`${t.title}\n${status.label}`}
-      className={cn('flex w-full min-w-0 items-start gap-2 rounded-md p-1 text-left hover:bg-hover', can.reschedule(t) && 'cursor-grab active:cursor-grabbing')}
+      className={cn('flex w-full min-w-0 items-start gap-2 rounded-md p-1 text-left', t.status === 'published' ? 'hover:bg-hover' : 'bg-fill px-1.5 hover:bg-fill-strong', can.reschedule(t) && 'cursor-grab active:cursor-grabbing')}
     >
       {(t.thumbnailUrl || t.mediaKind) && (
-        <span className="h-[57px] w-8 shrink-0 overflow-hidden rounded-[5px] bg-hover">
-          <Picture url={t.thumbnailUrl} kind={t.mediaKind} />
-        </span>
+        <PostThumb target={t} showPlatform={false} className="h-[60px] w-[34px]" />
       )}
       <span className="min-w-0 flex-1">
-        <span className={cn('flex items-center gap-1 text-2xs whitespace-nowrap tnum [&_svg]:size-3', t.status === 'published' ? 'text-faint' : status.tone)}>
+        <span className={cn('flex items-center gap-1 text-2xs whitespace-nowrap [&_svg]:size-3', t.status === 'published' ? 'text-faint' : status.tone)}>
           {t.status !== 'published' && <span aria-label={status.label}>{status.icon}</span>}
           {dates.time(momentOf(t)!)}
         </span>
-        <span className={cn('line-clamp-2 text-xs leading-[1.35]', t.status === 'cancelled' && 'line-through opacity-70')}>{t.title}</span>
-        {views != null && <span className="block truncate text-2xs text-muted tnum">{compact(views)} views</span>}
+        <span className={cn('line-clamp-2 text-xs leading-[1.35] font-medium', t.status === 'cancelled' && 'line-through opacity-70')}>{t.title}</span>
+        {views != null && <span className="block truncate mt-0.5 text-2xs text-muted">{compact(views)} views</span>}
       </span>
     </button>
   );
@@ -119,13 +115,13 @@ function WeekByDay({ days, date, setDate, accounts, byDay, plan }: Props) {
   const dates = useDates();
   const today = dates.today();
   return (
-    <div className="overflow-hidden rounded-xl border bg-surface">
+    <div className="overflow-hidden rounded-xl bg-surface [--under:var(--surface)]">
       <div className="grid grid-cols-7 border-b p-1" role="group" aria-label="Day">
         {days.map((d) => (
-          <button key={d} aria-pressed={d === date} onClick={() => setDate(d)} className={cn('flex flex-col items-center gap-1 rounded-md py-2 text-2xs text-faint', d === date && 'bg-hover text-text')}>
+          <button key={d} aria-pressed={d === date} onClick={() => setDate(d)} className={cn('flex flex-col items-center gap-1 rounded-md py-2 text-2xs text-faint', d === date && 'bg-fill text-text')}>
             {weekday(d)}
             <DayNumber today={d === today}>{Number(d.slice(8))}</DayNumber>
-            <span className="h-4 tnum">{byDay.get(d)?.length ?? ''}</span>
+            <span className="h-4">{byDay.get(d)?.length ?? ''}</span>
           </button>
         ))}
       </div>

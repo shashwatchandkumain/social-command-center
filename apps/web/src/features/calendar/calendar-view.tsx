@@ -33,7 +33,8 @@ function useNarrow(): boolean {
   return narrow;
 }
 
-export function CalendarView({ accounts, groups, filters }: { accounts: AccountDto[]; groups: StatusGroup[]; filters?: ReactNode }) {
+/** `lead` goes between the title and the days. With it the calendar is the page, so its title is the page's. */
+export function CalendarView({ accounts, groups, filters, lead }: { accounts: AccountDto[]; groups: StatusGroup[]; filters?: ReactNode; lead?: ReactNode }) {
   const [params, setParams] = useSearchParams();
   const narrow = useNarrow();
   const dates = useDates();
@@ -63,7 +64,7 @@ export function CalendarView({ accounts, groups, filters }: { accounts: AccountD
   const visible = accounts.map((a) => a.id);
   const shown = visible.length > 0 && groups.length > 0;
   const { data, isFetching, error } = useTargets(
-    { from: range.from, to: range.to, accountId: visible, status: groups.flatMap((g) => [...STATUS_GROUPS[g]]), sort: 'scheduled_asc', limit: 500 },
+    { from: range.from, to: range.to, accountId: visible, status: groups.flatMap((g) => [...STATUS_GROUPS[g]]), sort: 'scheduled_asc', limit: 1000 },
     shown,
   );
   const byDay = useMemo<ByDay>(() => {
@@ -108,28 +109,28 @@ export function CalendarView({ accounts, groups, filters }: { accounts: AccountD
     move: (posts, day) => void move(posts, day),
   };
 
+  const Title = lead ? 'h1' : 'h2';
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1">
-          <Button size="sm" onClick={() => go({ date: dates.today() })}>
-            Today
-          </Button>
+      <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-3', lead ? 'mb-5' : 'mb-4')}>
+        <Title className={cn('font-semibold wide', lead ? 'text-[28px] leading-9 max-sm:text-2xl' : 'text-lg')} aria-live="polite">
+          {range.title}
+        </Title>
+        <div className="mr-auto flex items-center gap-0.5 sm:ml-2">
           <Button variant="ghost" size="iconSm" aria-label="Earlier" onClick={() => go({ date: step(view, date, -1, dates.timezone) })}>
             <ChevronLeft />
+          </Button>
+          <Button variant="ghost" size="sm" className="px-2" onClick={() => go({ date: dates.today() })}>
+            Today
           </Button>
           <Button variant="ghost" size="iconSm" aria-label="Later" onClick={() => go({ date: step(view, date, 1, dates.timezone) })}>
             <ChevronRight />
           </Button>
+          <span className={cn('ml-1 inline-block size-1.5 rounded-full bg-faint transition-opacity', isFetching ? 'animate-pulse opacity-100' : 'opacity-0')} />
         </div>
-        <h2 className="mr-auto text-base font-semibold tracking-tight" aria-live="polite">
-          {range.title}
-          <span className={cn('ml-2 inline-block size-1.5 rounded-full bg-faint transition-opacity', isFetching ? 'animate-pulse opacity-100' : 'opacity-0')} />
-        </h2>
         {filters}
         <Segmented
           label="Calendar view"
-          size="sm"
           value={view}
           onChange={(v) => {
             localStorage.setItem(LAST_VIEW, v);
@@ -142,6 +143,7 @@ export function CalendarView({ accounts, groups, filters }: { accounts: AccountD
           ]}
         />
       </div>
+      {lead}
       {error && !data && <p role="alert" className="mb-3 text-[13px] text-bad">{messageOf(error)}</p>}
 
       {view === 'month' && <MonthGrid days={range.days} month={date.slice(0, 7)} byDay={byDay} narrow={narrow} {...actions} />}
@@ -157,13 +159,13 @@ function DayList({ days, byDay, waiting }: { days: string[]; byDay: ByDay; waiti
   const dates = useDates();
   const busy = days.filter((d) => byDay.has(d));
   return (
-    <div className="min-h-[420px] overflow-hidden rounded-xl border bg-surface">
+    <div className="min-h-[420px] overflow-hidden rounded-xl bg-surface [--under:var(--surface)]">
       {busy.map((d) => {
         const posts = byDay.get(d)!;
         return (
           <section key={d} className="border-b pb-2 last:border-b-0">
-            <header className="flex items-baseline gap-3 px-4 pt-4 pb-1.5">
-              <h3 className="text-[13px] font-semibold">{dates.day(momentOf(posts[0]!)!)}</h3>
+            <header className="flex items-baseline gap-3 px-5 pt-5 pb-1.5 max-sm:px-4">
+              <h3 className="text-[15px] font-semibold">{dates.day(momentOf(posts[0]!)!)}</h3>
               {viewsOf(posts) > 0 && <Views n={viewsOf(posts)} className="text-xs" />}
             </header>
             {posts.map((t) => (
@@ -211,7 +213,7 @@ function DayDialog({ day, close, posts, plan }: { day: string | null; close: () 
         )
       }
     >
-      <div className="-mx-5">
+      <div className="-mx-6 max-sm:-mx-5">
         {posts.map((t) => (
           <PostLine key={t.id} target={t} onOpen={close} />
         ))}
@@ -222,7 +224,7 @@ function DayDialog({ day, close, posts, plan }: { day: string | null; close: () 
 
 function Hints() {
   return (
-    <p className="mt-2.5 text-xs leading-relaxed text-faint">
+    <p className="mt-3 text-xs leading-relaxed text-faint">
       <span className="max-md:hidden">Click a day to plan a post. Drag a planned one to another day. </span>
       Videos scheduled in YouTube Studio show up by themselves. Instagram does not share what you schedule in its own app, so plan that here.
     </p>

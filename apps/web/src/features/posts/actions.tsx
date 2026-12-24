@@ -305,11 +305,11 @@ function MarkPostedDialog({ target, open, onOpenChange }: { target: TargetDto; o
         {found.length > 0 && (
           <fieldset>
             <legend className="mb-1.5 text-[13px] font-medium">Choose the real post to see its numbers here</legend>
-            <ul className="divide-y overflow-hidden rounded-lg border">
+            <ul className="overflow-hidden rounded-lg bg-fill">
               {found.map((t) => (
                 <li key={t.id}>
-                  <button type="button" role="radio" aria-checked={matchId === t.id} onClick={() => setMatchId(matchId === t.id ? null : t.id)} className={cn('flex w-full items-center gap-3 px-3 py-2 text-left', matchId === t.id ? 'bg-hover' : 'hover:bg-hover/60')}>
-                    <PostThumb target={t} className="h-9 w-14" showPlatform={false} />
+                  <button type="button" role="radio" aria-checked={matchId === t.id} onClick={() => setMatchId(matchId === t.id ? null : t.id)} className={cn('flex w-full items-center gap-3 px-3 py-2 text-left', matchId === t.id ? 'bg-fill-strong' : 'hover:bg-hover')}>
+                    <PostThumb target={t} className="h-12 w-[27px]" showPlatform={false} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px]">{t.title}</span>
                       <span className="block text-xs text-faint">

@@ -248,7 +248,7 @@ function Bulk({ settings, accounts }: { settings: UserSettings; accounts: Accoun
               const uploading = upload && upload.status !== 'done';
               const errors = strict ? problems.get(x.key)! : [];
               return (
-                <li key={x.key} id={`bulk-${x.key}`} className={cn('rounded-xl border bg-surface p-3', errors.length > 0 && 'border-bad/50')}>
+                <li key={x.key} id={`bulk-${x.key}`} className={cn('rounded-xl bg-surface p-3', errors.length > 0 && 'shadow-[inset_0_0_0_1.5px_var(--bad)]')}>
                   <div className="flex gap-3">
                     <div className="w-24 shrink-0 sm:w-32">
                       <div className="aspect-video overflow-hidden rounded-lg border bg-raised">

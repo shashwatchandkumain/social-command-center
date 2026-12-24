@@ -4,7 +4,7 @@ import { useId, type ComponentProps, type ReactNode } from 'react';
 import { cn } from '@/lib/cn.ts';
 
 const field =
-  'w-full rounded-md border border-line-strong bg-bg px-3 text-[13px] text-text transition-colors placeholder:text-faint hover:border-faint/60 focus:border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-focus/30 disabled:opacity-50 aria-invalid:border-bad max-sm:text-base';
+  'w-full rounded-lg border border-transparent bg-fill px-3 text-[13px] text-text transition-colors placeholder:text-faint hover:bg-fill-strong focus:border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-focus/30 disabled:opacity-50 aria-invalid:border-bad max-sm:text-base';
 
 export const Input = ({ className, ...props }: ComponentProps<'input'>) => <input className={cn(field, 'h-9', className)} {...props} />;
 export const Textarea = ({ className, ...props }: ComponentProps<'textarea'>) => (
@@ -28,7 +28,7 @@ export function Field(props: {
         <label htmlFor={id} className="text-[13px] font-medium">
           {props.label}
         </label>
-        {props.aside && <span className="text-xs text-faint tnum">{props.aside}</span>}
+        {props.aside && <span className="text-xs text-faint">{props.aside}</span>}
       </div>
       {props.children({ id, ...(note ? { 'aria-describedby': `${id}-note` } : {}), ...(props.error ? { 'aria-invalid': true as const } : {}) })}
       {note && (
@@ -70,7 +70,7 @@ export function Select(props: {
         </S.Icon>
       </S.Trigger>
       <S.Portal>
-        <S.Content position="popper" sideOffset={6} collisionPadding={12} className="z-[60] max-h-[min(340px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-line-strong bg-raised shadow-pop animate-in">
+        <S.Content position="popper" sideOffset={6} collisionPadding={12} className="z-[60] max-h-[min(340px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg bg-raised shadow-pop animate-in">
           <S.Viewport className="p-1">
             {props.options.map((o) => (
               <S.Item key={o.value} value={o.value} className="relative flex cursor-pointer items-center gap-2 rounded-[5px] py-[7px] pr-8 pl-2.5 text-[13px] outline-none select-none data-highlighted:bg-hover">
@@ -114,7 +114,7 @@ export function SwitchRow(props: { label: ReactNode; hint?: ReactNode; checked: 
 
 export function Checkbox({ className, ...props }: ComponentProps<typeof C.Root>) {
   return (
-    <C.Root className={cn('grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-[5px] border border-line-strong bg-bg transition-colors hover:border-faint data-[state=checked]:border-primary data-[state=checked]:bg-primary', className)} {...props}>
+    <C.Root className={cn('grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-[5px] border border-line-strong bg-fill transition-colors hover:border-faint data-[state=checked]:border-primary data-[state=checked]:bg-primary', className)} {...props}>
       <C.Indicator>
         <Check className="size-3 stroke-[3] text-on-primary" />
       </C.Indicator>
@@ -137,7 +137,7 @@ export function Segmented<V extends string>(props: {
       value={props.value}
       onValueChange={(v) => v && props.onChange(v as V)}
       aria-label={props.label}
-      className={cn('inline-flex rounded-md border border-line bg-bg p-0.5', props.className)}
+      className={cn('inline-flex rounded-lg bg-fill p-[3px]', props.className)}
     >
       {props.options.map((o) => (
         <ToggleGroup.Item
@@ -146,7 +146,7 @@ export function Segmented<V extends string>(props: {
           title={o.title}
           aria-label={o.title}
           className={cn(
-            'inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[5px] px-2.5 text-xs font-medium whitespace-nowrap text-muted transition-colors hover:text-text data-[state=on]:bg-raised data-[state=on]:text-text data-[state=on]:shadow-[0_0_0_1px_var(--line-strong)] [&_svg]:size-4',
+            'inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium whitespace-nowrap text-muted transition-colors hover:text-text data-[state=on]:bg-knob data-[state=on]:text-text data-[state=on]:shadow-sm [&_svg]:size-4',
             props.size === 'sm' ? 'h-[26px]' : 'h-[30px]',
           )}
         >

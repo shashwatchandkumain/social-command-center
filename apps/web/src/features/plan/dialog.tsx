@@ -94,6 +94,7 @@ function Form({ title, open, close, accounts, post, initial }: { title: string; 
 
   return (
     <Dialog
+      keep={form.title !== initial.title || form.notes !== initial.notes}
       open={open}
       onOpenChange={close}
       title={title}
@@ -145,7 +146,7 @@ function Form({ title, open, close, accounts, post, initial }: { title: string; 
                   aria-pressed={on || done}
                   disabled={done}
                   onClick={() => toggle(a.id)}
-                  className={cn('flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-[13px] transition-colors disabled:opacity-60', on || done ? 'border-text bg-raised font-medium' : 'border-line text-muted hover:border-line-strong hover:text-text')}
+                  className={cn('flex min-w-0 items-center gap-2 rounded-lg px-3 py-2.5 text-left text-[13px] transition-[background-color,box-shadow] disabled:opacity-60', on || done ? 'bg-fill-strong font-medium shadow-[inset_0_0_0_1.5px_var(--text)]' : 'bg-fill text-muted hover:bg-fill-strong hover:text-text')}
                 >
                   <AccountAvatar account={a} size={24} />
                   <span className="min-w-0 flex-1 truncate">{a.label}</span>

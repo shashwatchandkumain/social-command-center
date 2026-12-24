@@ -57,7 +57,7 @@ export function UploadTray() {
 
   if (!uploads.length || inStudio) return null;
   return (
-    <section aria-label="Uploads" className="fixed right-4 bottom-24 z-40 w-[min(360px,calc(100vw-32px))] rounded-xl border border-line-strong bg-raised shadow-pop animate-in lg:bottom-4">
+    <section aria-label="Uploads" className="fixed right-4 bottom-24 z-40 w-[min(360px,calc(100vw-32px))] rounded-xl bg-raised shadow-pop animate-in lg:bottom-4">
       <button className="flex h-10 w-full items-center justify-between px-3.5 text-[13px] font-medium" onClick={() => setOpen(!open)} aria-expanded={open}>
         {active ? `Uploading ${plural(active, 'file')}` : 'Uploads'}
         <ChevronDown className={cn('size-4 text-faint transition-transform', !open && 'rotate-180')} />
@@ -68,7 +68,7 @@ export function UploadTray() {
             <li key={u.id} className="flex items-center gap-3 px-3.5 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px]">{u.name}</p>
-                <p className={cn('mt-0.5 text-xs', u.status === 'failed' ? 'text-bad' : 'truncate text-faint tnum')}>{uploadLine(u)}</p>
+                <p className={cn('mt-0.5 text-xs', u.status === 'failed' ? 'text-bad' : 'truncate text-faint')}>{uploadLine(u)}</p>
                 {u.status !== 'done' && <UploadBar upload={u} className="mt-1.5" />}
               </div>
               {u.status === 'done' ? (

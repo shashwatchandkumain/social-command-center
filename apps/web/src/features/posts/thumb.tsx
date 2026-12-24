@@ -3,7 +3,6 @@ import { Film, Image as ImageIcon } from 'lucide-react';
 import { useState } from 'react';
 import { PlatformIcon } from '@/components/platform.tsx';
 import { cn } from '@/lib/cn.ts';
-import { duration } from '@/lib/format.ts';
 
 export function Picture({ url, kind, className }: { url: string | null; kind: string | null; className?: string }) {
   const [broken, setBroken] = useState<string | null>(null);
@@ -14,24 +13,23 @@ export function Picture({ url, kind, className }: { url: string | null; kind: st
   );
 }
 
-export function PostThumb({ target, className, showPlatform = true }: { target: TargetDto; className?: string; showPlatform?: boolean }) {
+/** Upright like the posts themselves. YouTube's sideways previews of upright videos are cropped to the video. */
+export function PostThumb({ target: t, className, showPlatform = true }: { target: TargetDto; className?: string; showPlatform?: boolean }) {
+  const box = cn('relative block h-16 w-9 shrink-0 overflow-hidden rounded-md', className);
   // A plan has no picture yet, so its platform stands in for one.
-  if (!target.thumbnailUrl && !target.mediaKind)
+  if (!t.thumbnailUrl && !t.mediaKind)
     return (
-      <span className={cn('grid h-11 w-[72px] shrink-0 place-items-center rounded-md border border-dashed', className)}>
-        <PlatformIcon platform={target.platform} slot={target.accountSlot} className="size-5" />
+      <span className={cn(box, 'grid place-items-center border border-dashed border-line-strong')}>
+        <PlatformIcon platform={t.platform} slot={t.accountSlot} />
       </span>
     );
   return (
-    <span className={cn('relative block h-11 w-[72px] shrink-0 overflow-hidden rounded-md border bg-raised', className)}>
-      <Picture url={target.thumbnailUrl} kind={target.mediaKind} />
+    <span className={cn(box, 'bg-fill')}>
+      <Picture url={t.thumbnailUrl} kind={t.mediaKind} />
       {showPlatform && (
-        <span className="absolute top-1 left-1 grid place-items-center rounded-[5px] bg-surface p-0.5">
-          <PlatformIcon platform={target.platform} slot={target.accountSlot} className="size-3" />
+        <span className="absolute bottom-0 left-0 grid place-items-center rounded-tr-md bg-black/70 p-[3px]">
+          <PlatformIcon platform={t.platform} slot={t.accountSlot} className="size-3" />
         </span>
-      )}
-      {target.mediaDurationSeconds !== null && (
-        <span className="absolute right-1 bottom-1 rounded-[4px] bg-black/75 px-1 text-[10px] leading-4 text-white tnum">{duration(target.mediaDurationSeconds)}</span>
       )}
     </span>
   );

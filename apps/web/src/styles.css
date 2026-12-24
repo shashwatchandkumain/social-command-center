@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/geist';
+@import '@fontsource-variable/mona-sans/wdth.css';
 @import '@fontsource-variable/geist-mono';
 
 @custom-variant light (&:where([data-theme='light'], [data-theme='light'] *));
@@ -7,53 +7,59 @@
 
 :root {
   color-scheme: dark;
-  --bg: #0b0b0d;
-  --sidebar: #0e0e11;
-  --surface: #131316;
-  --raised: #1a1a1f;
-  --hover: #1d1d23;
-  --line: #232329;
-  --line-strong: #34343d;
-  --text: #ededf0;
-  --muted: #a3a3ae;
-  --faint: #82828e;
-  --primary: #ededf0;
+  --bg: #151412;
+  --sidebar: #100f0e;
+  --surface: #1d1b19;
+  --raised: #282623;
+  --knob: #3d3a35;
+  --fill: rgb(255 246 230 / 0.075);
+  --fill-strong: rgb(255 246 230 / 0.13);
+  --hover: rgb(255 246 230 / 0.055);
+  --line: rgb(255 246 230 / 0.085);
+  --line-strong: rgb(255 246 230 / 0.17);
+  --text: #f3f0ea;
+  --muted: #aca79d;
+  --faint: #8d887e;
+  --primary: #f3f0ea;
   --primary-hover: #ffffff;
-  --on-primary: #0b0b0d;
-  --focus: #6ea1ff;
+  --on-primary: #151412;
+  --focus: #7aa8ff;
 
   --youtube: #e5484d;
   --youtube-text: #ff8589;
-  --youtube-soft: #2a1517;
+  --youtube-soft: #2f1819;
   --instagram: #c45bd6;
   --instagram-text: #dd93ea;
-  --instagram-soft: #25152a;
+  --instagram-soft: #2a192d;
   --second-youtube: #338ced;
   --second-instagram: #00a888;
 
-  --info: #7cacff;
-  --info-soft: #141d2e;
-  --busy: #e2b04a;
-  --busy-soft: #261f10;
-  --good: #4cc38a;
-  --good-soft: #10231a;
-  --bad: #ff9259;
-  --bad-soft: #2b190e;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.65);
+  --info: #8ab4ff;
+  --info-soft: #1b2331;
+  --busy: #e6b655;
+  --busy-soft: #2b2314;
+  --good: #5bc98f;
+  --good-soft: #16281e;
+  --bad: #ff9562;
+  --bad-soft: #321e13;
+  --shadow: 0 0 0 1px rgb(255 246 230 / 0.07), 0 2px 6px rgb(0 0 0 / 0.3), 0 24px 48px -16px rgb(0 0 0 / 0.7);
 }
 [data-theme='light'] {
   color-scheme: light;
-  --bg: #fafafa;
-  --sidebar: #f4f4f6;
+  --bg: #f4f4f2;
+  --sidebar: #ebebe8;
   --surface: #ffffff;
   --raised: #ffffff;
-  --hover: #f1f1f4;
-  --line: #e6e6ea;
-  --line-strong: #d0d0d8;
-  --text: #17171b;
-  --muted: #5a5a66;
-  --faint: #72727e;
-  --primary: #17171b;
+  --knob: #ffffff;
+  --fill: rgb(28 25 20 / 0.06);
+  --fill-strong: rgb(28 25 20 / 0.11);
+  --hover: rgb(28 25 20 / 0.045);
+  --line: rgb(28 25 20 / 0.09);
+  --line-strong: rgb(28 25 20 / 0.19);
+  --text: #1b1916;
+  --muted: #5d5a53;
+  --faint: #6f6b63;
+  --primary: #1b1916;
   --primary-hover: #000000;
   --on-primary: #ffffff;
   --focus: #2f6fe4;
@@ -68,23 +74,26 @@
   --second-instagram: #0b8f7a;
 
   --info: #2059c4;
-  --info-soft: #eaf1fd;
-  --busy: #8a5a00;
-  --busy-soft: #fdf4df;
+  --info-soft: #e6eefc;
+  --busy: #835500;
+  --busy-soft: #faefd6;
   --good: #1a7a4a;
-  --good-soft: #e8f6ee;
-  --bad: #b8440c;
-  --bad-soft: #fdefe6;
-  --shadow: 0 1px 2px rgb(20 20 30 / 0.05), 0 12px 32px -14px rgb(20 20 30 / 0.22);
+  --good-soft: #e2f3e9;
+  --bad: #b0400b;
+  --bad-soft: #fcebe1;
+  --shadow: 0 0 0 1px rgb(28 25 20 / 0.07), 0 2px 6px rgb(28 25 20 / 0.06), 0 24px 48px -18px rgb(28 25 20 / 0.28);
 }
 
 @theme inline {
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Mona Sans Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
   --color-bg: var(--bg);
   --color-sidebar: var(--sidebar);
   --color-surface: var(--surface);
   --color-raised: var(--raised);
+  --color-knob: var(--knob);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
   --color-hover: var(--hover);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
@@ -112,9 +121,9 @@
   --shadow-pop: var(--shadow);
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
-  --radius-md: 7px;
-  --radius-lg: 10px;
-  --radius-xl: 14px;
+  --radius-md: 8px;
+  --radius-lg: 11px;
+  --radius-xl: 16px;
   --animate-in: pop 140ms cubic-bezier(0.2, 0.8, 0.3, 1);
   --animate-fade: fade 140ms ease-out;
   --animate-sheet: sheet 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -159,7 +168,6 @@
     font-size: 14px;
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
-    font-feature-settings: 'ss01', 'cv11';
   }
   h1,
   h2,
@@ -183,6 +191,11 @@
   }
 }
 
+/* Titles and headline numbers use the wide cut of the same typeface. */
+@utility wide {
+  font-stretch: 114%;
+  letter-spacing: -0.018em;
+}
 @utility tnum {
   font-variant-numeric: tabular-nums;
 }

@@ -2,9 +2,10 @@ import type { TargetDto } from '@scc/shared';
 import { PlatformIcon, platformBg } from '@/components/platform.tsx';
 import { useOpenPost } from '@/features/posts/sheet-link.ts';
 import { can, describeStatus, momentOf } from '@/features/posts/status.tsx';
+import { PostThumb } from '@/features/posts/thumb.tsx';
 import { cn } from '@/lib/cn.ts';
 import { useDates } from '@/lib/format.ts';
-import { DayNumber, dragProps, PictureButton, Tile, useDrop, Views, viewsOf, type ByDay, type DayActions } from './pieces.tsx';
+import { DayNumber, dragProps, PictureButton, useDrop, Views, viewsOf, type ByDay, type DayActions } from './pieces.tsx';
 
 const MAX_PICTURES = 15;
 const MAX_LINES = 3;
@@ -14,15 +15,15 @@ export function MonthGrid({ days, month, byDay, narrow, ...actions }: { days: st
   const dates = useDates();
   const today = dates.today();
   return (
-    <div className="overflow-hidden rounded-xl border bg-surface">
-      <div className="grid grid-cols-7 border-b">
+    <div className="overflow-hidden rounded-xl bg-surface [--under:var(--surface)]">
+      <div className="grid grid-cols-7">
         {days.slice(0, 7).map((d) => (
-          <span key={d} className="py-2 text-center text-xs text-faint">
+          <span key={d} className="px-3 pt-3 pb-2 text-xs text-faint max-md:px-0 max-md:text-center">
             {weekday(d).slice(0, narrow ? 1 : 3)}
           </span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-px bg-line">
+      <div className="grid grid-cols-7 [&>*]:border-t [&>*]:border-l [&>*:nth-child(7n+1)]:border-l-0">
         {days.map((d) => (
           <Day key={d} day={d} posts={byDay.get(d) ?? []} other={!d.startsWith(month)} today={today} narrow={narrow} {...actions} />
         ))}
@@ -53,7 +54,7 @@ function Day({ day, posts, other, today, narrow, openDay, plan, move }: { day: s
   const lines = together(posts.filter((t) => t.status !== 'published'));
   const views = viewsOf(out);
   const label = `${Number(day.slice(8))} ${weekday(day, 'long')}, ${posts.length ? `${posts.length} ${posts.length === 1 ? 'post' : 'posts'}` : 'nothing yet'}`;
-  const cell = cn('bg-surface transition-colors', other && 'bg-bg', drop.over && 'bg-info-soft');
+  const cell = cn('transition-colors', other && 'bg-bg/55', drop.over && 'bg-info-soft');
   if (narrow)
     return (
       <button aria-label={label} onClick={() => (posts.length || day < today ? openDay(day) : plan(day))} className={cn(cell, 'flex min-h-[68px] flex-col items-center gap-1.5 pt-1.5')}>
@@ -76,10 +77,10 @@ function Day({ day, posts, other, today, narrow, openDay, plan, move }: { day: s
         if (day < today) openDay(day);
         else plan(day);
       }}
-      className={cn(cell, 'min-h-[124px] min-w-0 cursor-pointer p-1.5 hover:bg-hover/50')}
+      className={cn(cell, 'min-h-[132px] min-w-0 cursor-pointer p-2 hover:bg-hover')}
     >
       <div className="mb-1.5 flex items-center justify-between pr-1">
-        <button aria-label={label} onClick={() => openDay(day)} className="rounded-full hover:bg-hover">
+        <button aria-label={label} onClick={() => openDay(day)} className="rounded-full hover:bg-fill">
           <DayNumber today={day === today} faint={other}>
             {Number(day.slice(8))}
           </DayNumber>
@@ -87,7 +88,7 @@ function Day({ day, posts, other, today, narrow, openDay, plan, move }: { day: s
         {views > 0 && <Views n={views} />}
       </div>
       {out.length > 0 && (
-        <div className={cn('flex flex-wrap gap-1 px-0.5', other && 'opacity-60')}>
+        <div className={cn('flex flex-wrap gap-1', other && 'opacity-60')}>
           {out.slice(0, MAX_PICTURES).map((t) => (
             <PictureButton key={t.id} target={t} />
           ))}
@@ -107,7 +108,7 @@ function Day({ day, posts, other, today, narrow, openDay, plan, move }: { day: s
 }
 
 const More = ({ n, open }: { n: number; open: () => void }) => (
-  <button onClick={open} className="rounded-[5px] px-1.5 py-1 text-2xs text-muted hover:bg-hover">
+  <button onClick={open} className="rounded-md px-1.5 py-1 text-2xs text-muted hover:bg-fill">
     {n} more
   </button>
 );
@@ -123,11 +124,11 @@ function Line({ posts }: { posts: TargetDto[] }) {
       {...dragProps(posts)}
       onClick={() => open(t.id)}
       title={`${t.title}\n${posts.map((p) => p.accountLabel).join(', ')}\n${status.label}`}
-      className={cn('flex w-full min-w-0 items-start gap-2 rounded-md p-1 text-left hover:bg-hover', posts.every(can.reschedule) && 'cursor-grab active:cursor-grabbing')}
+      className={cn('flex w-full min-w-0 items-start gap-2 rounded-md bg-fill px-2 py-1.5 text-left hover:bg-fill-strong', posts.every(can.reschedule) && 'cursor-grab active:cursor-grabbing')}
     >
-      {picture && <Tile target={t} />}
+      {picture && <PostThumb target={t} className="-ml-0.5 h-[53px] w-[30px]" />}
       <span className="min-w-0 flex-1">
-        <span className={cn('flex items-center gap-1 text-2xs tnum [&_svg]:size-3', status.tone)}>
+        <span className={cn('flex items-center gap-1 text-2xs [&_svg]:size-3', status.tone)}>
           <span aria-label={status.label}>{status.icon}</span>
           <span className="truncate">{dates.time(momentOf(t)!)}</span>
           {!picture && (
@@ -138,7 +139,7 @@ function Line({ posts }: { posts: TargetDto[] }) {
             </span>
           )}
         </span>
-        <span className={cn('line-clamp-2 text-xs leading-[1.35]', t.status === 'cancelled' && 'line-through opacity-70')}>{t.title}</span>
+        <span className={cn('mt-0.5 line-clamp-2 text-xs leading-[1.35] font-medium', t.status === 'cancelled' && 'line-through opacity-70')}>{t.title}</span>
       </span>
     </button>
   );

@@ -42,8 +42,8 @@ export default function Analytics() {
               value={trends ? 'trends' : 'posts'}
               onChange={(v) => change('show', v === 'trends' ? v : null)}
               options={[
-                { value: 'posts', label: 'Posts' },
-                { value: 'trends', label: 'Trends' },
+                { value: 'posts', label: 'Overview' },
+                { value: 'trends', label: 'By account' },
               ]}
             />
             <Button onClick={() => sync.mutate(undefined)} loading={sync.isPending} disabled={!accounts?.some((a) => a.status !== 'disconnected')}>
@@ -60,13 +60,13 @@ export default function Analytics() {
         <Skeleton className="h-80 w-full rounded-xl" />
       ) : (
         <>
-          <div className="no-scrollbar -mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Account">
+          <div className="no-scrollbar -mx-4 mb-5 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Account">
             <Chip on={!account} onClick={() => change('account', null)}>
-              <span className="pl-1.5">All accounts</span>
+              <span className="pl-2.5">All accounts</span>
             </Chip>
             {accounts.map((a) => (
               <Chip key={a.id} on={account?.id === a.id} onClick={() => change('account', a.id)}>
-                <AccountAvatar account={a} size={24} /> {a.label}
+                <AccountAvatar account={a} size={28} className={cn(account?.id === a.id && '[--under:var(--primary)]')} /> {a.label}
               </Chip>
             ))}
           </div>
@@ -81,7 +81,7 @@ const Chip = ({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   <button
     aria-pressed={on}
     onClick={onClick}
-    className={cn('flex h-9 shrink-0 items-center gap-2 rounded-full border py-1 pr-3 pl-1.5 text-xs font-medium transition-colors', on ? 'border-text bg-raised' : 'border-line text-muted hover:border-line-strong hover:text-text')}
+    className={cn('flex h-10 shrink-0 items-center gap-2.5 rounded-full py-1 pr-4 pl-1.5 text-[13px] font-medium transition-colors', on ? 'bg-primary text-on-primary' : 'text-muted hover:bg-hover hover:text-text')}
   >
     {children}
   </button>

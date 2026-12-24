@@ -1,27 +1,27 @@
 import type { AccountDto, Platform, SystemStatusDto } from '@scc/shared';
 import { PLATFORM_NAME } from '@scc/shared';
 import { Activity, Ellipsis, ExternalLink, Pencil, Plug, Plus, RefreshCw, Trash2, Unplug } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { AccountAvatar, ConnectionStatus, PlatformIcon } from '@/components/platform.tsx';
+import { AccountAvatar, ConnectionStatus, handleOf, PlatformIcon } from '@/components/platform.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { Field, Input } from '@/components/ui/fields.tsx';
 import { Card, LoadError, Notice, PageHeader, Skeleton } from '@/components/ui/misc.tsx';
 import { Confirm, Dialog, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/overlays.tsx';
 import { useCheck, useConnect, useDisconnect, useRemoveSlot, useRename, useSync } from '@/features/accounts/actions.tsx';
-import { PlanButton } from '@/features/plan/open.tsx';
 import { api } from '@/lib/api.ts';
-import { ago, compact, plural, useDates } from '@/lib/format.ts';
+import { cn } from '@/lib/cn.ts';
+import { compact, plural, useDates } from '@/lib/format.ts';
 import { useAccounts, useAction, useSystem } from '@/lib/queries.ts';
 
 export default function Accounts() {
   const { data: accounts, error, refetch } = useAccounts();
   const { data: system } = useSystem();
-  const add = useAction((platform: Platform) => api.post('/accounts', { platform }), { success: 'Slot added.' });
+  const add = useAction((platform: Platform) => api.post('/accounts', { platform }), { success: 'Added. Connect it now.' });
 
   return (
     <>
-      <PageHeader title="Accounts" sub="Each account has its own sign-in, schedule and history." />
+      <PageHeader title="Accounts" />
       {error && !accounts ? (
         <Card>
           <LoadError error={error} retry={() => void refetch()} />
@@ -30,22 +30,30 @@ export default function Accounts() {
         <div className="space-y-8">
           {(['youtube', 'instagram'] as const).map((p) => (
             <section key={p} aria-label={PLATFORM_NAME[p]}>
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+              <div className="mb-2.5 flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-[15px] font-semibold">
                   <PlatformIcon platform={p} /> {PLATFORM_NAME[p]}
                 </h2>
                 <Button variant="ghost" size="xs" onClick={() => add.mutate(p)} disabled={!accounts}>
-                  <Plus /> Add slot
+                  <Plus /> Add account
                 </Button>
               </div>
               {system && !system[p].configured && <NotConfigured platform={p} system={system} />}
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                {!accounts ? [0, 1].map((i) => <Skeleton key={i} className="h-52 rounded-xl" />) : accounts.filter((a) => a.platform === p).map((a) => <AccountCard key={a.id} account={a} ready={system?.[p].configured ?? true} />)}
-              </div>
+              {!accounts ? (
+                <Skeleton className="h-44 rounded-xl" />
+              ) : (
+                <Card className="divide-y">
+                  {accounts
+                    .filter((a) => a.platform === p)
+                    .map((a) => (
+                      <AccountRow key={a.id} account={a} ready={system?.[p].configured ?? true} />
+                    ))}
+                </Card>
+              )}
             </section>
           ))}
           <p className="max-w-2xl text-xs leading-relaxed text-faint">
-            You sign in on Google’s and Instagram’s own pages. This app never sees your passwords, and access keys are stored encrypted on the server. To connect a second YouTube channel, pick the other Google account or brand channel when Google asks. For Instagram, Meta shows all your accounts at once: tick both of them each time, and every slot takes its own.
+            You sign in on Google’s and Instagram’s own pages. This app never sees your passwords, and access keys are stored encrypted on the server. To connect a second YouTube channel, pick the other Google account or brand channel when Google asks. For Instagram, Meta shows all your accounts at once: tick both of them each time, and each one here takes its own.
           </p>
         </div>
       )}
@@ -69,7 +77,7 @@ function NotConfigured({ platform, system }: { platform: Platform; system: Syste
   );
 }
 
-function AccountCard({ account: a, ready }: { account: AccountDto; ready: boolean }) {
+function AccountRow({ account: a, ready }: { account: AccountDto; ready: boolean }) {
   const dates = useDates();
   const connect = useConnect();
   const disconnect = useDisconnect();
@@ -84,27 +92,36 @@ function AccountCard({ account: a, ready }: { account: AccountDto; ready: boolea
   const leaving = connect.isPending || connect.isSuccess;
 
   return (
-    <Card className="flex flex-col">
-      <div className="flex items-start gap-3.5 p-4 pb-3">
-        <AccountAvatar account={a} size={48} />
-        <div className="min-w-0 flex-1">
-          <Link to={`/channels/${a.id}`} className="block truncate text-sm font-semibold tracking-tight hover:underline">
-            {a.label}
-          </Link>
-          <p className="truncate text-[13px] text-muted">
-            {known ? a.name : 'Not connected yet'}
-            {a.username && <span className="text-faint"> {a.username.startsWith('@') ? a.username : `@${a.username}`}</span>}
-          </p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <ConnectionStatus status={a.status} />
-            {known && a.accountType && <span className="text-xs text-faint">{a.accountType}</span>}
-            {!off && a.followersCount !== null && (
-              <span className="text-xs text-faint tnum">
-                {compact(a.followersCount)} {a.platform === 'youtube' ? 'subscribers' : 'followers'}
-              </span>
-            )}
+    <article className="px-5 py-4 max-sm:px-4" aria-label={a.label}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 lg:grid lg:grid-cols-[minmax(0,1.5fr)_84px_84px_minmax(0,1fr)_auto]">
+        <div className="flex min-w-0 items-center gap-4 max-lg:flex-1">
+          <AccountAvatar account={a} size={48} className={cn(off && 'opacity-55')} />
+          <div className="min-w-0">
+            <Link to={`/channels/${a.id}`} className="block truncate text-[15px] font-semibold hover:underline">
+              {a.label}
+            </Link>
+            <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-3 text-xs text-muted">
+              {handleOf(a) && <span className="truncate">{handleOf(a)}</span>}
+              {!off && a.followersCount !== null && (
+                <span className="whitespace-nowrap">
+                  {compact(a.followersCount)} {a.platform === 'youtube' ? 'subscribers' : 'followers'}
+                </span>
+              )}
+              <ConnectionStatus status={a.status} />
+            </p>
           </div>
         </div>
+        <div className="order-last grid w-full grid-cols-[1fr_1fr_2fr] gap-3 lg:contents">
+          <Fact label="Posted">{a.publishedCount.toLocaleString('en-IN')}</Fact>
+          <Fact label="Planned">{a.scheduledCount.toLocaleString('en-IN')}</Fact>
+          <Fact label="Next post">{a.nextScheduledAt ? `${dates.day(a.nextScheduledAt)}, ${dates.time(a.nextScheduledAt)}` : <span className="text-faint">None</span>}</Fact>
+        </div>
+        <div className="flex items-center justify-end gap-1 lg:order-last">
+          {(off || broken) && (
+            <Button variant="primary" size="sm" loading={leaving} disabled={!ready} onClick={() => connect.mutate(a)}>
+              {off && !known ? 'Connect' : 'Reconnect'}
+            </Button>
+          )}
         <Menu>
           <MenuTrigger asChild>
             <Button variant="ghost" size="iconSm" aria-label={`Actions for ${a.label}`}>
@@ -138,7 +155,7 @@ function AccountCard({ account: a, ready }: { account: AccountDto; ready: boolea
             <MenuSeparator />
             {off ? (
               <MenuItem danger onSelect={() => setConfirm('remove')}>
-                <Trash2 /> Remove slot
+                <Trash2 /> Remove
               </MenuItem>
             ) : (
               <MenuItem danger onSelect={() => setConfirm('disconnect')}>
@@ -147,41 +164,14 @@ function AccountCard({ account: a, ready }: { account: AccountDto; ready: boolea
             )}
           </MenuContent>
         </Menu>
+        </div>
       </div>
 
       {broken && a.statusReason && (
-        <Notice tone={a.status === 'publishing_unavailable' ? 'busy' : 'bad'} className="mx-4 mb-3">
+        <Notice tone={a.status === 'publishing_unavailable' ? 'busy' : 'bad'} className="mt-3">
           {a.statusReason}
         </Notice>
       )}
-
-      <dl className="mt-auto grid grid-cols-3 border-t text-[13px] [&>div]:px-4 [&>div]:py-3 [&>div+div]:border-l">
-        <div>
-          <dt className="text-xs text-faint">Planned</dt>
-          <dd className="mt-0.5 text-lg leading-6 font-semibold">{a.scheduledCount}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-faint">Published</dt>
-          <dd className="mt-0.5 text-lg leading-6 font-semibold">{a.publishedCount}</dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="text-xs text-faint">Next post</dt>
-          <dd className="mt-0.5 truncate leading-6 tnum">{a.nextScheduledAt ? `${dates.day(a.nextScheduledAt)}, ${dates.time(a.nextScheduledAt)}` : <span className="text-faint">None</span>}</dd>
-        </div>
-      </dl>
-      <div className="flex items-center gap-2 border-t px-4 py-3">
-        {off || broken ? (
-          <Button variant="primary" size="sm" loading={leaving} disabled={!ready} onClick={() => connect.mutate(a)}>
-            <Plug /> {off && !known ? 'Connect account' : 'Reconnect'}
-          </Button>
-        ) : (
-          <PlanButton size="sm" request={{ accounts: [a.id] }} />
-        )}
-        <Button size="sm" variant="ghost" asChild>
-          <Link to={`/channels/${a.id}`}>View posts</Link>
-        </Button>
-        <span className="ml-auto text-xs text-faint">{a.lastSyncedAt && !off ? `Synced ${ago(a.lastSyncedAt)}` : ''}</span>
-      </div>
 
       <RenameDialog key={a.label} account={a} open={renaming} onOpenChange={setRenaming} />
       <Confirm
@@ -198,10 +188,17 @@ function AccountCard({ account: a, ready }: { account: AccountDto; ready: boolea
         danger
         onConfirm={() => disconnect.mutateAsync(a)}
       />
-      <Confirm open={confirm === 'remove'} onOpenChange={() => setConfirm(null)} title={`Remove the slot “${a.label}”?`} body="This works only for slots without posts made in this app. You can add a new slot at any time." action="Remove slot" danger onConfirm={() => removeSlot.mutateAsync(a)} />
-    </Card>
+      <Confirm open={confirm === 'remove'} onOpenChange={() => setConfirm(null)} title={`Remove “${a.label}”?`} body="This works only for accounts without posts made in this app. You can add it again at any time." action="Remove" danger onConfirm={() => removeSlot.mutateAsync(a)} />
+    </article>
   );
 }
+
+const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="min-w-0">
+    <p className="text-xs text-faint">{label}</p>
+    <p className="mt-0.5 truncate text-[13px] font-medium">{children}</p>
+  </div>
+);
 
 function RenameDialog({ account, open, onOpenChange }: { account: AccountDto; open: boolean; onOpenChange: (o: boolean) => void }) {
   const [label, setLabel] = useState(account.label);
@@ -223,7 +220,8 @@ function RenameDialog({ account, open, onOpenChange }: { account: AccountDto; op
         id={`rename-${account.id}`}
         onSubmit={(e) => {
           e.preventDefault();
-          rename.mutate({ id: account.id, label: label.trim() }, { onSuccess: () => onOpenChange(false) });
+          // The new name starts this form over, so closing cannot be left to the form's own callback.
+          rename.mutateAsync({ id: account.id, label: label.trim() }).then(() => onOpenChange(false), () => undefined);
         }}
       >
         <Field label="Name" hint={account.name && account.name !== label ? `${account.name} on ${PLATFORM_NAME[account.platform]}` : undefined}>

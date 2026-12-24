@@ -23,7 +23,8 @@ const ICON: Record<NotificationType, ReactNode> = {
 };
 
 async function markRead(ids?: string[]) {
-  await api.post('/notifications/read', { ids });
+  // Reading again later is harmless, so a hiccup here needs no message.
+  await api.post('/notifications/read', { ids }).catch(() => undefined);
   await queryClient.invalidateQueries({ queryKey: ['notifications'] });
 }
 
@@ -46,13 +47,13 @@ export function NotificationBell() {
         <Button variant="ghost" size="iconSm" className="relative" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
           <Bell />
           {unread > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold text-on-primary tnum ring-2 ring-bg">{unread > 99 ? '99+' : unread}</span>
+            <span className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold text-on-primary ">{unread > 99 ? '99+' : unread}</span>
           )}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="flex max-h-[min(560px,80dvh)] w-[min(380px,calc(100vw-24px))] flex-col p-0">
-        <div className="flex h-11 shrink-0 items-center justify-between border-b pr-2 pl-4">
-          <h2 className="text-[13px] font-semibold">Notifications</h2>
+        <div className="flex h-12 shrink-0 items-center justify-between pr-2 pl-4 pt-1">
+          <h2 className="text-[15px] font-semibold">Notifications</h2>
           <Button variant="ghost" size="xs" disabled={!unread} onClick={() => void markRead()}>
             <CheckCheck /> Mark all read
           </Button>

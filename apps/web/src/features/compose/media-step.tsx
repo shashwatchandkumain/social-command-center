@@ -95,7 +95,7 @@ export function MediaStep(props: { media: MediaDto | null; upload: Upload | unde
       ].filter(Boolean)
     : [bytes(upload!.size)];
   return (
-    <div {...drop} className={cn('rounded-xl border bg-surface p-3 transition-colors', over && 'border-focus', props.error && 'border-bad')}>
+    <div {...drop} className={cn('rounded-xl border border-transparent bg-surface p-3 transition-colors', over && 'border-focus', props.error && 'border-bad')}>
       <div className="flex gap-4">
         <div className="grid h-28 w-28 shrink-0 place-items-center overflow-hidden rounded-lg bg-black sm:w-40">
           {media?.status === 'ready' && media.kind === 'video' && media.url ? (
@@ -106,11 +106,11 @@ export function MediaStep(props: { media: MediaDto | null; upload: Upload | unde
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="truncate text-[13px] font-medium">{media?.fileName ?? upload?.name}</p>
-          <p className="mt-0.5 text-xs text-faint tnum">{facts.join(' · ')}</p>
+          <p className="mt-0.5 text-xs text-faint">{facts.join(' · ')}</p>
           {upload && upload.status !== 'done' ? (
             <div className="mt-3">
               <UploadBar upload={upload} />
-              <p className={cn('mt-1.5 text-xs tnum', upload.status === 'failed' ? 'text-bad' : upload.status === 'waiting' ? 'text-busy' : 'text-muted')}>
+              <p className={cn('mt-1.5 text-xs', upload.status === 'failed' ? 'text-bad' : upload.status === 'waiting' ? 'text-busy' : 'text-muted')}>
                 {uploadLine(upload)}
                 {upload.resumed && upload.status === 'uploading' && ' · continued from before'}
               </p>

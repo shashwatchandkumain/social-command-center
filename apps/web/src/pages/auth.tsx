@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { Logo } from '@/components/shell.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { Field, Input } from '@/components/ui/fields.tsx';
-import { Notice } from '@/components/ui/misc.tsx';
+import { Notice, useTitle } from '@/components/ui/misc.tsx';
 import { api, ApiError, messageOf } from '@/lib/api.ts';
 import { queryClient } from '@/lib/queries.ts';
 import { SetupScreen } from './setup-screen.tsx';
@@ -20,7 +20,7 @@ interface Values {
 }
 
 const COPY: Record<Mode, { title: string; sub: string; submit: string }> = {
-  'sign-in': { title: 'Sign in', sub: 'Your channels, calendar and queue in one place.', submit: 'Sign in' },
+  'sign-in': { title: 'Sign in', sub: 'Your calendar, posts and numbers in one place.', submit: 'Sign in' },
   'sign-up': { title: 'Create your account', sub: 'This app is private. Only emails listed on the server can join.', submit: 'Create account' },
   recover: { title: 'Reset your password', sub: 'We will email you a link to choose a new one.', submit: 'Send link' },
   reset: { title: 'Choose a new password', sub: 'Use at least 8 characters.', submit: 'Save password' },
@@ -58,11 +58,12 @@ export function AuthPage({ mode }: { mode: Mode }) {
     }
   });
 
+  useTitle(copy.title);
   if (setup) return <SetupScreen details={setup} retry={() => setSetup(null)} />;
   return (
     <AuthFrame>
-      <h1 className="text-xl font-semibold tracking-tight">{copy.title}</h1>
-      <p className="mt-1 text-[13px] text-muted">{copy.sub}</p>
+      <h1 className="text-[28px] leading-9 font-semibold wide">{copy.title}</h1>
+      <p className="mt-1.5 text-sm text-muted">{copy.sub}</p>
       {sent ? (
         <Notice tone="good" icon={<MailCheck />} className="mt-6">
           {sent}
@@ -71,12 +72,12 @@ export function AuthPage({ mode }: { mode: Mode }) {
         <form onSubmit={(e) => void submit(e)} noValidate className="mt-6 space-y-4">
           {mode !== 'reset' && (
             <Field label="Email" error={errors.email?.message}>
-              {(ids) => <Input {...ids} type="email" autoComplete="email" autoFocus className="h-10" {...form.register('email')} />}
+              {(ids) => <Input {...ids} type="email" autoComplete="email" autoFocus className="h-11" {...form.register('email')} />}
             </Field>
           )}
           {mode !== 'recover' && (
             <Field label="Password" error={errors.password?.message} aside={mode === 'sign-in' && <Link to="/forgot-password" className="text-muted hover:text-text">Forgot password?</Link>}>
-              {(ids) => <Input {...ids} type="password" autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} className="h-10" {...form.register('password')} />}
+              {(ids) => <Input {...ids} type="password" autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} className="h-11" {...form.register('password')} />}
             </Field>
           )}
           {errors.root && <Notice tone="bad">{errors.root.message}</Notice>}
@@ -104,9 +105,9 @@ export function AuthFrame({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col items-center px-5 py-10 sm:justify-center">
       <div className="w-full max-w-[360px]">
-        <div className="mb-10 flex items-center gap-2.5">
-          <Logo className="size-8" />
-          <span className="text-xs leading-[1.2] font-semibold tracking-[0.08em]">SOCIAL<br />COMMAND CENTER</span>
+        <div className="mb-12 flex items-center gap-3">
+          <Logo className="size-9" />
+          <span className="text-sm leading-[1.15] font-semibold wide">Social<br />Command Center</span>
         </div>
         {children}
       </div>

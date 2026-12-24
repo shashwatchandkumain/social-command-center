@@ -106,7 +106,7 @@ function FrameDialog(props: { open: boolean; onOpenChange: (o: boolean) => void;
       }
     >
       <video ref={video} src={props.video.url!} crossOrigin="anonymous" muted playsInline preload="auto" className="mx-auto max-h-[52dvh] rounded-lg bg-black" />
-      <label className="mt-4 flex items-center gap-3 text-xs text-muted tnum">
+      <label className="mt-4 flex items-center gap-3 text-xs text-muted">
         {duration(at)}
         <input
           type="range"

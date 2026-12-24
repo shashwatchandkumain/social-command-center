@@ -11,7 +11,7 @@ interface Row {
 /** Stacked columns. A gap in the surface colour separates segments, and only the top one is rounded. */
 export default function Columns({ data, series, height = 190 }: { data: Row[]; series: Series[]; height?: number }) {
   return (
-    <div className="px-2 pb-3" style={{ height }}>
+    <div className="px-3 pb-3" style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }} maxBarSize={22} accessibilityLayer>
           <CartesianGrid vertical={false} stroke="var(--line)" />

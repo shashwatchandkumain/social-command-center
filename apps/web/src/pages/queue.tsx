@@ -112,7 +112,7 @@ function NextPost({ target: t }: { target: TargetDto }) {
   const left = Date.parse(t.scheduledAt!) - now;
   return (
     <Card className="flex flex-wrap items-center gap-4 p-4 sm:gap-5">
-      <button className="relative aspect-video w-36 shrink-0 overflow-hidden rounded-lg border bg-raised max-sm:w-24" onClick={() => open(t.id)} aria-label={`Open ${t.title}`}>
+      <button className="relative aspect-[9/16] w-16 shrink-0 overflow-hidden rounded-lg bg-fill" onClick={() => open(t.id)} aria-label={`Open ${t.title}`}>
         <Picture url={t.thumbnailUrl} kind={t.mediaKind} />
       </button>
       <div className="min-w-0 flex-1">
@@ -126,8 +126,8 @@ function NextPost({ target: t }: { target: TargetDto }) {
         </p>
       </div>
       <div className="text-right max-sm:flex max-sm:w-full max-sm:items-baseline max-sm:justify-between">
-        <p className="text-xl tracking-tight tnum">{left > 0 ? countdown(left) : 'Going out'}</p>
-        <p className="mt-0.5 text-xs text-muted tnum">
+        <p className="text-xl tracking-tight">{left > 0 ? countdown(left) : 'Going out'}</p>
+        <p className="mt-0.5 text-xs text-muted">
           {dates.day(t.scheduledAt!)}, {dates.time(t.scheduledAt!)}
         </p>
       </div>
@@ -175,7 +175,7 @@ function ByDay({ items }: { items: TargetDto[] }) {
     <Card className="overflow-hidden">
       {days.map((posts) => (
         <section key={posts[0]!.id} className="border-b last:border-0">
-          <h2 className="flex items-baseline justify-between bg-hover/40 px-4 py-2 text-xs font-medium">
+          <h2 className="flex items-baseline justify-between px-5 pt-4 pb-1.5 text-[13px] font-semibold">
             {dates.day(posts[0]!.scheduledAt!)}
             <span className="font-normal text-faint">{plural(posts.length, 'post')}</span>
           </h2>

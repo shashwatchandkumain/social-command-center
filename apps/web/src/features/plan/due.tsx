@@ -13,7 +13,7 @@ export function Due({ items }: { items: TargetDto[] }) {
   const [all, setAll] = useState(false);
   if (!items.length) return null;
   return (
-    <Card className="mb-4 overflow-hidden border-busy/35" aria-label="Waiting for you">
+    <Card className="mb-5 overflow-hidden" aria-label="Waiting for you">
       <ul className="divide-y">
         {(all ? items : items.slice(0, 3)).map((t) => (
           <DueRow key={t.id} target={t} />
@@ -34,7 +34,7 @@ function DueRow({ target: t }: { target: TargetDto }) {
   const mark = useMarkPosted();
   const dates = useDates();
   return (
-    <li className="relative flex items-center gap-3 py-2.5 pr-3 pl-4 hover:bg-hover/60">
+    <li className="relative flex items-center gap-3 py-2.5 pr-3 pl-4 hover:bg-hover">
       <Hand className="size-4 shrink-0 text-busy" aria-hidden />
       <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
         <button className="block max-w-full min-w-0 truncate text-left text-[13px] font-medium after:absolute after:inset-0" onClick={() => open(t.id)}>

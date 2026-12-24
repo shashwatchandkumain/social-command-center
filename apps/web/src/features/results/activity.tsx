@@ -60,7 +60,7 @@ export function Activity({ accounts }: { accounts: AccountDto[] }) {
       </ChartCard>
       <Card className="flex flex-col lg:max-xl:col-span-2">
         <CardHeader title="Where posts go" hint={`${plural(total, 'published post')} in total`} />
-        <div className="px-4 pt-1 pb-4">
+        <div className="px-5 pt-1 pb-5 max-sm:px-4">
           <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
             {platforms.map((p) => p.count > 0 && <span key={p.platform} className="first:rounded-l-full last:rounded-r-full" style={{ width: `${(p.count / total) * 100}%`, background: PLATFORM_COLOR[p.platform] }} />)}
           </div>
@@ -68,7 +68,7 @@ export function Activity({ accounts }: { accounts: AccountDto[] }) {
             {platforms.map((p) => (
               <span key={p.platform} className="flex items-center gap-1.5">
                 <PlatformIcon platform={p.platform} className="size-3.5" />
-                {PLATFORM_NAME[p.platform]} <span className="font-medium text-text tnum">{p.count}</span> <span className="tnum">{Math.round((p.count / total) * 100)}%</span>
+                {PLATFORM_NAME[p.platform]} <span className="font-medium text-text">{p.count}</span> <span>{Math.round((p.count / total) * 100)}%</span>
               </span>
             ))}
           </div>
@@ -81,11 +81,11 @@ export function Activity({ accounts }: { accounts: AccountDto[] }) {
                   <Link to={`/channels/${a.id}`} className="group block">
                     <span className="flex items-baseline justify-between gap-3 text-xs">
                       <span className="truncate text-muted group-hover:text-text">{a.label}</span>
-                      <span className="shrink-0 text-faint tnum">
+                      <span className="shrink-0 text-faint">
                         <span className="font-medium text-text">{b.published}</span> published, {b.scheduled} scheduled
                       </span>
                     </span>
-                    <span className="mt-1.5 block h-1.5 rounded-full bg-hover">
+                    <span className="mt-1.5 block h-1.5 rounded-full bg-fill">
                       <span className="block h-full rounded-full" style={{ width: `${(b.published / most) * 100}%`, background: PLATFORM_COLOR[a.platform] }} />
                     </span>
                   </Link>

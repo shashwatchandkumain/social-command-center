@@ -235,7 +235,7 @@ function StudioForm({ initial, post, accounts, startOn }: { initial: Studio; pos
 
           <Step n={3} title="Text and settings" id="step-content">
             {active ? (
-              <div className="rounded-xl border bg-surface">
+              <div className="rounded-xl bg-surface">
                 <div role="tablist" aria-label="Account" className="no-scrollbar flex overflow-x-auto border-b">
                   {chosen.map((a) => {
                     const bad = visible(a.id).some((i) => i.severity === 'error');
@@ -277,7 +277,7 @@ function StudioForm({ initial, post, accounts, startOn }: { initial: Studio; pos
           </Step>
 
           <Step n={4} title="When" id="step-schedule">
-            <div className="rounded-xl border bg-surface p-4 sm:p-5">
+            <div className="rounded-xl bg-surface p-4 sm:p-5">
               <Segmented
                 label="When to publish"
                 value={studio.action === 'publish_now' ? 'publish_now' : 'schedule'}
@@ -363,7 +363,7 @@ function StudioForm({ initial, post, accounts, startOn }: { initial: Studio; pos
                     <AccountAvatar account={a} size={18} /> {a.label}
                   </p>
                   <p className="mt-1 line-clamp-2 text-[13px] font-medium break-words">{a.platform === 'youtube' ? d.title || 'No title' : d.caption.split('\n')[0] || (d.mediaType === 'STORIES' ? 'Story' : 'No caption')}</p>
-                  <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-faint tnum">
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-faint">
                     <span className="inline-flex items-center gap-1 text-text">
                       <Clock className="size-3" /> {when(a.id)} {studio.action === 'schedule' && dates.zone}
                     </span>
@@ -432,7 +432,7 @@ function Step(props: { n: number; title: string; id: string; aside?: ReactNode; 
 
 function LockedAccount({ target }: { target: TargetDto }) {
   return (
-    <li className="flex items-center gap-3 rounded-xl border bg-surface p-3 opacity-80">
+    <li className="flex items-center gap-3 rounded-xl bg-surface p-3 opacity-80">
       <AccountAvatar account={{ platform: target.platform, slot: target.accountSlot, label: target.accountLabel, avatarUrl: target.accountAvatarUrl }} size={36} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] font-medium">{target.accountLabel}</span>
@@ -449,7 +449,7 @@ function OwnTime(props: { account: AccountDto; own: AccountDraft['ownTime']; sha
       <div className="flex items-center gap-2.5">
         <AccountAvatar account={props.account} size={22} />
         <span className="min-w-0 flex-1 truncate text-[13px]">{props.account.label}</span>
-        <span className="text-xs text-muted tnum">{props.label}</span>
+        <span className="text-xs text-muted">{props.label}</span>
         <Button variant="ghost" size="xs" onClick={() => props.onChange(props.own ? null : props.shared)}>
           {props.own ? 'Use shared time' : 'Change'}
         </Button>

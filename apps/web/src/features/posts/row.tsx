@@ -18,7 +18,7 @@ export function PostRow({ target: t, when, showStatus = true, showAccount = true
   const retry = useRetry();
   const at = momentOf(t);
   return (
-    <div className={cn('group relative flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-hover/60', className)}>
+    <div className={cn('group relative flex items-center gap-4 px-5 py-2.5 transition-colors hover:bg-hover max-sm:gap-3 max-sm:px-4', className)}>
       <PostThumb target={t} />
       <div className="min-w-0 flex-1">
         <button className="block max-w-full truncate text-left text-[13px] font-medium after:absolute after:inset-0" onClick={() => open(t.id)}>

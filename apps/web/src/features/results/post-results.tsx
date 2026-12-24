@@ -19,7 +19,7 @@ export function PostResults({ target: t }: { target: TargetDto }) {
   if (!t.metrics)
     return (
       <section>
-        <h3 className="mb-1.5 text-[13px] font-medium">Results</h3>
+        <h3 className="mb-1.5 text-sm font-semibold">Results</h3>
         <p className="text-[13px] text-muted">
           {isStory(t)
             ? 'Instagram shares the numbers of a Story for 24 hours only, so they are not collected here.'
@@ -43,29 +43,29 @@ export function PostResults({ target: t }: { target: TargetDto }) {
   return (
     <section aria-label="Results">
       <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h3 className="text-[13px] font-medium">Results</h3>
+        <h3 className="text-sm font-semibold">Results</h3>
         {t.metricsAt && <span className="text-xs text-faint">Updated {ago(t.metricsAt)}</span>}
       </div>
-      <div className="overflow-hidden rounded-xl border">
+      <div className="overflow-hidden rounded-xl bg-fill">
         {v && usual && (
-          <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b bg-hover/40 px-3.5 py-2">
+          <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-4 pt-3">
             <VerdictBadge verdict={v} />
             <span className="text-xs text-faint">Usually {compact(usual)} on this account</span>
           </p>
         )}
-        <dl className="-mr-px -mb-px grid grid-cols-2 sm:grid-cols-4">
+        <dl className="grid grid-cols-3 gap-y-3 p-4 sm:grid-cols-4">
           {stats.filter((s) => s.text !== null).map((s) => (
-            <div key={s.key} className="flex flex-col-reverse justify-end border-r border-b px-3.5 py-2.5">
+            <div key={s.key} className="flex flex-col-reverse justify-end">
               <dt className="text-xs text-faint">{s.label}</dt>
-              <dd className={cn('text-lg leading-7 font-semibold tracking-tight tnum', s.key === 'followers' && s.text!.startsWith('+') && 'text-good')}>
+              <dd className={cn('text-xl leading-7 font-semibold wide', s.key === 'followers' && s.text!.startsWith('+') && 'text-good')}>
                 {s.text} {s.note && <span className="text-xs font-normal tracking-normal text-faint">{s.note}</span>}
               </dd>
             </div>
           ))}
         </dl>
         {rows.length > 2 && (
-          <div className="border-t pt-3">
-            <p className="px-3.5 text-xs text-faint">Total views, day by day</p>
+          <div className="pt-1">
+            <p className="px-4 text-xs text-faint">Total views, day by day</p>
             <Suspense fallback={<Skeleton className="mx-3.5 my-3 h-[126px]" />}>
               <Lines data={rows} series={[{ key: 'views', label: 'views', color: PLATFORM_COLOR[t.platform] }]} height={150} />
             </Suspense>

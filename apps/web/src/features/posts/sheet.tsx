@@ -10,7 +10,7 @@ import {
 import { CalendarClock, CalendarCheck2, ChevronRight, CircleCheck, Copy, ExternalLink, Link2, Pencil, RotateCcw, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { AccountAvatar } from '@/components/platform.tsx';
+import { AccountAvatar, handleOf } from '@/components/platform.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { LoadError, Notice, Skeleton } from '@/components/ui/misc.tsx';
 import { Sheet, SheetClose } from '@/components/ui/overlays.tsx';
@@ -39,7 +39,7 @@ export function PostSheet() {
       ) : (
         <div className="space-y-4 p-5" role="status" aria-label="Loading">
           <Skeleton className="h-6 w-1/2" />
-          <Skeleton className="aspect-video w-full" />
+          <Skeleton className="aspect-[9/16] w-28" />
           <Skeleton className="h-20 w-full" />
         </div>
       )}
@@ -60,15 +60,16 @@ function Details({ target: t }: { target: TargetDto }) {
   const platform = PLATFORM_NAME[t.platform];
   const siblings = post?.targets.filter((s) => s.id !== t.id) ?? [];
   const waiting = t.scheduledAt && ['scheduled', 'processing', 'uploading'].includes(t.status) ? Date.parse(t.scheduledAt) - now : null;
-  const portrait = post?.media?.width && post.media.height ? post.media.height > post.media.width : t.platform === 'instagram';
+  // A long video is sideways. A short one on YouTube is a Short, whose sideways preview has bars left and right.
+  const portrait = post?.media?.width && post.media.height ? post.media.height > post.media.width : t.platform === 'instagram' || (t.mediaDurationSeconds ?? 0) <= 180;
 
   return (
     <>
-      <header className="flex items-center gap-3 border-b px-4 py-3">
+      <header className="flex items-center gap-3 px-5 pt-4 pb-3 max-sm:px-4">
         <AccountAvatar account={{ platform: t.platform, slot: t.accountSlot, label: t.accountLabel, avatarUrl: t.accountAvatarUrl }} size={34} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-medium">{t.accountLabel}</p>
-          <p className="truncate text-xs text-faint">{t.accountUsername ?? platform}</p>
+          <p className="truncate text-xs text-faint">{handleOf({ username: t.accountUsername, name: null }) ?? platform}</p>
         </div>
         <PostMenu target={t} showView={false} />
         <SheetClose asChild>
@@ -79,9 +80,9 @@ function Details({ target: t }: { target: TargetDto }) {
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="space-y-5 p-4 sm:p-5">
-          <div className="flex gap-4">
-            <div className={cn('shrink-0 overflow-hidden rounded-lg border bg-raised', !t.thumbnailUrl && !t.mediaKind && 'hidden', portrait ? 'aspect-[9/16] w-24' : 'aspect-video w-40')}>
+        <div className="space-y-6 px-4 pt-2 pb-6 sm:px-5">
+          <div className="flex items-start gap-5">
+            <div className={cn('shrink-0 overflow-hidden rounded-lg bg-fill', !t.thumbnailUrl && !t.mediaKind && 'hidden', portrait ? 'aspect-[9/16] w-28' : 'aspect-video w-44')}>
               {post?.media?.url && post.media.kind === 'video' ? (
                 <video src={post.media.url} poster={t.thumbnailUrl ?? undefined} controls preload="none" playsInline className="size-full object-cover" />
               ) : (
@@ -89,10 +90,10 @@ function Details({ target: t }: { target: TargetDto }) {
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <StatusBadge target={t} />
-              <h2 className="mt-1.5 text-base leading-snug font-semibold tracking-tight break-words">{t.title}</h2>
-              <p className="mt-1.5 text-[13px] text-muted">
-                {t.publishedAt ? `Published ${dates.full(t.publishedAt)}` : t.scheduledAt ? dates.full(t.scheduledAt) : 'No time set'} {(t.publishedAt ?? t.scheduledAt) && dates.zone}
+              {t.status !== 'published' && <StatusBadge target={t} className="mb-1.5" />}
+              <h2 className="text-lg leading-[1.3] font-semibold wide break-words">{t.title}</h2>
+              <p className="mt-2 text-[13px] text-muted">
+                {t.publishedAt ? `Posted ${dates.inText(t.publishedAt)}` : t.scheduledAt ? dates.full(t.scheduledAt) : 'No time set'} {(t.publishedAt ?? t.scheduledAt) && dates.zone}
               </p>
               {waiting !== null && waiting > 0 && <p className="mt-0.5 text-xs text-faint tnum">in {countdown(waiting)}</p>}
             </div>
@@ -189,7 +190,7 @@ function Details({ target: t }: { target: TargetDto }) {
               )
             }
           >
-            <p className="text-[13px] leading-relaxed break-words whitespace-pre-wrap text-muted">{t.caption || 'Empty'}</p>
+            <p className="text-[13px] leading-relaxed break-words whitespace-pre-wrap text-muted">{t.caption || 'Nothing written.'}</p>
           </Section>
           <Facts target={t} />
 
@@ -219,7 +220,7 @@ function Details({ target: t }: { target: TargetDto }) {
 const Section = (props: { title: string; aside?: ReactNode; children: ReactNode }) => (
   <section>
     <div className="mb-1.5 flex min-h-7 items-center justify-between">
-      <h3 className="text-[13px] font-medium">{props.title}</h3>
+      <h3 className="text-sm font-semibold">{props.title}</h3>
       {props.aside}
     </div>
     {props.children}
@@ -320,7 +321,7 @@ function LogLine({ log }: { log: LogDto }) {
       {hasDetails && (
         <details className="mt-1">
           <summary className="cursor-pointer text-xs text-faint hover:text-muted">Platform response</summary>
-          <pre className="mt-1 max-h-48 overflow-auto rounded-md border bg-bg p-2 font-mono text-2xs break-all whitespace-pre-wrap text-muted">{JSON.stringify(log.response, null, 2)}</pre>
+          <pre className="mt-1 max-h-48 overflow-auto rounded-md bg-fill p-2.5 font-mono text-2xs break-all whitespace-pre-wrap text-muted">{JSON.stringify(log.response, null, 2)}</pre>
         </details>
       )}
     </li>
