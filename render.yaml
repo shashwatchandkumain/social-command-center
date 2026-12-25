@@ -10,6 +10,8 @@ services:
     buildCommand: npm ci --include=dev && npm run build
     startCommand: node --enable-source-maps apps/server/dist/index.js
     healthCheckPath: /health
+    # Only versions that passed .github/workflows/check.yml go live. If one fails, the running version stays.
+    autoDeployTrigger: checksPass
     envVars:
       - { key: NODE_ENV, value: production }
       - { key: NODE_VERSION, value: "22" }

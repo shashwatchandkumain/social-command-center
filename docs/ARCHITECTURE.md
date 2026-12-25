@@ -95,4 +95,4 @@ Each account in a post is its own *target* with its own caption, time, status an
 - **Opening the site.** The browser keeps the last answers (`lib/saved.ts`), so the next visit starts with them and refreshes in the background. No session or token is in there, and signing out empties it. This does for one person what a Redis cache would do for many, without another service.
 - **Lists** come a page at a time. Actions show their result before the server has answered and are taken back if it refuses (`lib/optimistic.ts`).
 - **Logs.** Every answer has an `x-request-id`. Answers slower than 1.5 seconds and errors are logged with it. **Settings → System status** shows the time within which 95 of 100 answers are ready.
-- **Updates.** GitHub runs the type check, the build and every test after each push (`.github/workflows/check.yml`).
+- **Updates.** GitHub runs the type check, the build and every test after each push (`.github/workflows/check.yml`). Render deploys only what passed, and keeps the running version if the new one does not answer on `/health`.
