@@ -21,6 +21,7 @@ export interface AccountRow {
   platformAccountId: string | null;
   metadata: Record<string, unknown>;
   historyReadAt: Date | null;
+  followersCount: number | null;
 }
 
 export async function listAccounts(sql: Db, userId: string, now: Date): Promise<AccountDto[]> {
@@ -43,7 +44,7 @@ export async function listAccounts(sql: Db, userId: string, now: Date): Promise<
 
 export async function getAccount(sql: Db, userId: string, id: string): Promise<AccountRow> {
   const [row] = await sql`
-    select id, user_id, platform, slot, label, status, status_reason, platform_account_id, metadata, history_read_at
+    select id, user_id, platform, slot, label, status, status_reason, platform_account_id, metadata, history_read_at, followers_count::int as followers_count
     from scc.social_accounts where id = ${id} and user_id = ${userId}`;
   if (!row) throw notFound('Account');
   return row as unknown as AccountRow;

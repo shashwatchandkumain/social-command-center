@@ -4,6 +4,7 @@ import { platformClient } from '../context.ts';
 import type { Db } from '../db.ts';
 import { PublishError, type HistoryItem } from '../platforms/types.ts';
 import { notify, writeLog } from '../services/activity.ts';
+import { announceGoodNews } from '../services/news.ts';
 import { flagAccount, getAccount, saveProfile } from '../services/accounts.ts';
 import { dropHeld, fulfilPlan, importPosts, matchPlans, toRow, type AccountRef } from '../services/imports.ts';
 import { tokenSource } from '../services/tokens.ts';
@@ -49,6 +50,7 @@ export async function runSyncJob(app: App, job: Job): Promise<void> {
         status = case when status in ('token_expired', 'reauth_required') then 'connected' else status end,
         status_reason = case when status in ('token_expired', 'reauth_required') then null else status_reason end
       where id = ${account.id}`;
+    await announceGoodNews(app, account, profile.followersCount);
     await finishJob(sql, job, { status: 'succeeded' });
     await scheduleSync(sql, job.userId, account.id, await nextSync(app, account.id));
   } catch (err) {

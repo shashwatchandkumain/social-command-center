@@ -5,7 +5,7 @@ import { dehydrate, hydrate, type DehydratedState, type QueryClient } from '@tan
  * Everything is asked for again right away, and the server still checks the session on every request.
  */
 const KEY = 'scc-last-seen';
-const KINDS = new Set(['me', 'accounts', 'overview', 'system', 'results', 'analytics', 'targets']);
+const KINDS = new Set(['me', 'accounts', 'overview', 'system', 'results', 'analytics', 'targets', 'coach', 'ideas']);
 const MAX_AGE = 7 * 86_400_000;
 const MAX_SIZE = 2_000_000;
 

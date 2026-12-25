@@ -64,7 +64,7 @@ export const api = {
   post: <T = { ok: true }>(path: string, body: unknown = {}, signal?: AbortSignal) => call<T>('POST', path, body, signal),
   put: <T>(path: string, body: unknown) => call<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown) => call<T>('PATCH', path, body),
-  del: <T = { ok: true }>(path: string) => call<T>('DELETE', path),
+  del: <T = { ok: true }>(path: string, body?: unknown) => call<T>('DELETE', path, body),
 };
 
 export const messageOf = (err: unknown): string => (err instanceof Error ? err.message : 'Something went wrong. Try again.');

@@ -4,6 +4,7 @@ import { Toaster } from 'sonner';
 import { App, firstPage } from './app.tsx';
 import { TipProvider } from './components/ui/overlays.tsx';
 import { preload, queryClient } from './lib/queries.ts';
+import { catchInstall } from './lib/push.ts';
 import { rememberOnLeave, restore } from './lib/saved.ts';
 import { useUi } from './lib/ui-state.ts';
 import './styles.css';
@@ -24,6 +25,7 @@ function Toasts() {
 restore(queryClient);
 rememberOnLeave(queryClient);
 preload();
+catchInstall();
 const ready = firstPage();
 // Coming back with the Back button from Google's or Meta's page would show this one frozen mid-click.
 window.addEventListener('pageshow', (e) => e.persisted && window.location.reload());

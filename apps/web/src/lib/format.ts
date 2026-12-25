@@ -31,6 +31,11 @@ export function useDates() {
       today,
       /** "Today", "Tomorrow", "Fri, 26 Dec". */
       day,
+      /** As short as it gets: "Today 7 pm", "Sat 8:30 pm". */
+      chip: (iso: string) => {
+        const near = day(iso);
+        return `${/^[A-Z][a-z]+$/.test(near) ? near : f('ccc')(iso)} ${time(iso).replace(':00', '')}`;
+      },
       /** Inside a sentence: "tomorrow, 6:00 pm", "Fri, 26 Dec, 6:00 pm". */
       inText: (iso: string) => `${day(iso).replace(/^(Today|Tomorrow|Yesterday)$/, (w) => w.toLowerCase())}, ${time(iso)}`,
     };

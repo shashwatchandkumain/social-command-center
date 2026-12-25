@@ -1,5 +1,6 @@
 import type {
   AccountStatus,
+  IdeaStage,
   MediaKind,
   NotificationType,
   Platform,
@@ -241,6 +242,62 @@ export interface PostResultsDto {
   history: Array<{ date: string; metrics: Metrics }>;
   /** How the whole account's followers moved on the day of posting and the next, when the platform gives no number for the post. */
   accountFollowers: { change: number; complete: boolean } | null;
+}
+
+/** When an account's posts do well, on a log scale around its usual views. Only hours with enough posts are listed. */
+export interface TimingDto {
+  hours: Array<{ hour: number; minute: number; posts: number; effect: number }>;
+  /** Monday first. */
+  weekdays: number[];
+}
+/** Something that made a difference often enough to be more than chance. */
+export interface FindingDto {
+  key: string;
+  text: string;
+  /** Views next to the account's other posts: 1.6 is 60% more. */
+  lift: number;
+  posts: number;
+}
+export interface JudgedPostDto {
+  id: string;
+  title: string;
+  caption: string;
+  platform: Platform;
+  accountId: string;
+  thumbnailUrl: string | null;
+  publishedAt: string;
+  views: number;
+  /** Times the account's usual views. */
+  ratio: number;
+  reasons: string[];
+  tip: string | null;
+}
+export interface CoachDto {
+  accounts: Array<{
+    accountId: string;
+    /** Posts old enough to be judged. */
+    judged: number;
+    usualViews: number | null;
+    timing: TimingDto | null;
+    /** Weekday (Monday is 1) by three-hour block of the day. */
+    grid: Array<{ weekday: number; block: number; posts: number; lift: number }>;
+    findings: FindingDto[];
+    hits: JudgedPostDto[];
+    flops: JudgedPostDto[];
+    rhythm: { days: Record<string, number>; streakWeeks: number; perWeek: number };
+    goal: { followers: number; target: number; perDay: number; date: string | null } | null;
+  }>;
+  /** Did well on one platform and was not found on the sister account. */
+  carry: Array<JudgedPostDto & { toAccountId: string }>;
+}
+
+export interface IdeaDto {
+  id: string;
+  title: string;
+  notes: string;
+  stage: IdeaStage;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface TemplateDto extends TemplateInput {

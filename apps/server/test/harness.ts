@@ -7,6 +7,7 @@ import { loadConfig } from '../src/config.ts';
 import { createApp, type App } from '../src/context.ts';
 import { claimJob } from '../src/jobs/queue.ts';
 import { drain, runJob } from '../src/jobs/runner.ts';
+import type { PushKeys, PushMessage } from '../src/lib/push.ts';
 import { migrate } from '../src/migrations.ts';
 import { MIGRATIONS_DIR } from '../src/paths.ts';
 import { createServer } from '../src/server.ts';
@@ -64,6 +65,8 @@ export interface Harness {
   app: App;
   fake: FakeState;
   storage: ReturnType<typeof memoryStorage>;
+  /** Everything that would have gone to a browser. */
+  pushes: Array<PushMessage & { endpoint: string; keys: PushKeys }>;
   baseUrl: string;
   clock: { now: number; advance: (ms: number) => void };
   alice: Client;
@@ -108,7 +111,7 @@ export class Client {
   post = <T = any>(path: string, body: unknown = {}) => this.call<T>('POST', path, body);
   put = <T = any>(path: string, body: unknown) => this.call<T>('PUT', path, body);
   patch = <T = any>(path: string, body: unknown) => this.call<T>('PATCH', path, body);
-  del = <T = any>(path: string) => this.call<T>('DELETE', path);
+  del = <T = any>(path: string, body?: unknown) => this.call<T>('DELETE', path, body);
 }
 
 export async function createHarness(): Promise<Harness> {
@@ -152,10 +155,15 @@ export async function createHarness(): Promise<Harness> {
   if ('problems' in loaded) throw new Error(JSON.stringify(loaded.problems));
 
   const storage = memoryStorage();
+  const pushes: Harness['pushes'] = [];
   const app = createApp(loaded.config, {
     storage,
     now: () => new Date(clock.now),
     sleep: async (ms) => clock.advance(ms),
+    push: async (device, message, keys) => {
+      pushes.push({ endpoint: device.endpoint, keys, ...message });
+      return device.endpoint.endsWith('gone') ? 'gone' : 'sent';
+    },
   });
   await migrate(app.sql, MIGRATIONS_DIR);
 
@@ -178,6 +186,7 @@ export async function createHarness(): Promise<Harness> {
     app,
     fake,
     storage,
+    pushes,
     baseUrl,
     clock,
     alice,

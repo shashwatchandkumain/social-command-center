@@ -12,6 +12,7 @@ const AuthPage = lazy(() => import('./pages/auth.tsx').then((m) => ({ default: m
 const AuthCallback = lazy(() => import('./pages/callbacks.tsx').then((m) => ({ default: m.AuthCallback })));
 const OAuthCallback = lazy(() => import('./pages/callbacks.tsx').then((m) => ({ default: m.OAuthCallback })));
 const CalendarPage = page(() => import('./pages/calendar.tsx'));
+const Ideas = page(() => import('./pages/ideas.tsx'));
 const Posts = page(() => import('./pages/posts.tsx'));
 const Compose = page(() => import('./pages/compose.tsx'));
 const Bulk = page(() => import('./pages/bulk.tsx'));
@@ -26,7 +27,7 @@ const SettingsPage = page(() => import('./pages/settings.tsx'));
 
 /** Fetches the code of the page being opened before the first drawing. If that takes long, the loading sign shows after all. */
 export function firstPage(path = window.location.pathname): Promise<unknown> {
-  const load = path === '/' ? CalendarPage.load : path === '/posts' ? Posts.load : path === '/analytics' ? Analytics.load : path.startsWith('/channels/') ? Channel.load : null;
+  const load = path === '/' ? CalendarPage.load : path === '/posts' ? Posts.load : path === '/analytics' ? Analytics.load : path === '/ideas' ? Ideas.load : path.startsWith('/channels/') ? Channel.load : null;
   return Promise.race([load?.().catch(() => undefined), new Promise((done) => setTimeout(done, load ? 1_500 : 0))]);
 }
 
@@ -34,7 +35,7 @@ export function firstPage(path = window.location.pathname): Promise<unknown> {
 function useLoadAhead(ready: boolean) {
   useEffect(() => {
     if (!ready) return;
-    const timer = setTimeout(() => [CalendarPage.load, Posts.load, Analytics.load, Channel.load].forEach((load) => void load().catch(() => undefined)), 2_000);
+    const timer = setTimeout(() => [CalendarPage.load, Posts.load, Analytics.load, Channel.load, Ideas.load].forEach((load) => void load().catch(() => undefined)), 2_000);
     return () => clearTimeout(timer);
   }, [ready]);
 }
@@ -106,6 +107,7 @@ const router = createBrowserRouter([
           { index: true, element: <CalendarPage /> },
           { path: 'calendar', element: <Moved to="/" /> },
           { path: 'posts', element: <Posts /> },
+          { path: 'ideas', element: <Ideas /> },
           { path: 'compose', element: <Compose key="new" /> },
           { path: 'compose/:postId', element: <Compose /> },
           { path: 'bulk', element: <Bulk /> },

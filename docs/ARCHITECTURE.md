@@ -60,6 +60,14 @@ Each account in a post is its own *target* with its own caption, time, status an
 
 **Published** means one of two things, and the post says which: the platform confirmed it, or you ticked it off yourself. The app never claims a post is live on its own.
 
+## What works, and good times to post
+
+`lib/patterns.ts` compares every post with the median of the posts from the same account around the same date, so growth over the months does not look like a good hour. A weekday, time of day, length or title word is reported only when it has at least 5 posts in it, the account has at least 12, and the difference passes a significance test (3 standard errors, 3.6 for title words because many are tried). In simulations of accounts without any pattern, between 10% and 23% still showed one, so a finding is a hint and not a proof. `packages/shared/src/timing.ts` turns the same numbers into the suggested times in the plan box. Without a clear best time it offers the usual posting hour and says so.
+
+## Notifications
+
+Every notification is a row in `scc.notifications`. `services/push.ts` sends new rows to the devices that turned them on, using the Web Push standard. No account or key is needed: the server makes its own key pair at first use and stores it encrypted in `scc.server_keys`. Rows are claimed through `pushed_at`, so two workers never send one twice. Good news waits for 9 am to 9 pm local time, and reminders older than 30 minutes are dropped. Only the delivery hosts of the browser makers (`PUSH_HOSTS`) are accepted, so the server cannot be pointed at another address.
+
 ## Security
 
 | Concern | How it is handled |

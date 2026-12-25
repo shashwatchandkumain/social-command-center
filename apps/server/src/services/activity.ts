@@ -34,18 +34,12 @@ export interface NotifyInput {
   dedupeKey: string;
 }
 
-/** Delivery channels. Email can be added here later without touching any caller. */
-type Channel = (sql: Db, n: NotifyInput) => Promise<void>;
-const inApp: Channel = async (sql, n) => {
+/** Records it. The scheduler then sends what is new to the user's devices (services/push.ts). */
+export async function notify(sql: Db, n: NotifyInput): Promise<void> {
   await sql`
     insert into scc.notifications (user_id, type, title, body, target_id, account_id, dedupe_key)
     select ${n.userId}, ${n.type}, ${n.title}, ${n.body ?? ''}, ${n.targetId ?? null}, ${n.accountId ?? null}, ${n.dedupeKey}
     from scc.user_settings s
     where s.user_id = ${n.userId} and coalesce((s.notification_prefs ->> ${n.type})::boolean, true)
     on conflict (user_id, dedupe_key) do nothing`;
-};
-const channels: Channel[] = [inApp];
-
-export async function notify(sql: Db, n: NotifyInput): Promise<void> {
-  for (const send of channels) await send(sql, n);
 }

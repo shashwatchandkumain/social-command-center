@@ -1,5 +1,5 @@
 import type { NotificationDto, NotificationType } from '@scc/shared';
-import { Bell, CheckCheck, CircleCheck, Clock, Hand, LoaderCircle, Timer, TriangleAlert, Unplug } from 'lucide-react';
+import { Bell, ChartColumn, CheckCheck, CircleCheck, Clock, Flame, Hand, LoaderCircle, Timer, TriangleAlert, Trophy, Unplug } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -20,6 +20,9 @@ const ICON: Record<NotificationType, ReactNode> = {
   job_delayed: <Timer className="text-busy" />,
   account_reauth: <Unplug className="text-bad" />,
   manual_reminder: <Hand className="text-busy" />,
+  post_hit: <Flame className="text-busy" />,
+  milestone: <Trophy className="text-good" />,
+  weekly_recap: <ChartColumn className="text-info" />,
 };
 
 async function markRead(ids?: string[]) {
@@ -34,11 +37,14 @@ export function NotificationBell() {
   const openPost = useOpenPost();
   useLiveToasts(data?.items);
   const unread = data?.unread ?? 0;
+  // The number on the icon of the installed app.
+  useEffect(() => void navigator.setAppBadge?.(unread).catch(() => undefined), [unread]);
 
   const visit = (n: NotificationDto) => {
     if (!n.readAt) void markRead([n.id]);
     if (n.targetId && n.postId) openPost(n.targetId);
-    else if (n.accountId) void navigate('/accounts');
+    else if (n.type === 'weekly_recap') void navigate('/analytics');
+    else if (n.accountId) void navigate(n.type === 'milestone' ? `/channels/${n.accountId}` : '/accounts');
   };
 
   return (
@@ -94,8 +100,8 @@ function useLiveToasts(items: NotificationDto[] | undefined) {
     if (!items) return;
     if (seen.current)
       for (const n of items) {
-        if (seen.current.has(n.id) || n.readAt || !['post_published', 'post_failed', 'manual_reminder', 'account_reauth'].includes(n.type)) continue;
-        const show = n.type === 'post_published' ? toast.success : n.type === 'post_failed' ? toast.error : toast;
+        if (seen.current.has(n.id) || n.readAt || !['post_published', 'post_failed', 'manual_reminder', 'account_reauth', 'post_hit', 'milestone'].includes(n.type)) continue;
+        const show = ['post_published', 'milestone', 'post_hit'].includes(n.type) ? toast.success : n.type === 'post_failed' ? toast.error : toast;
         show(n.title, {
           id: n.type === 'account_reauth' ? `account-${n.accountId}` : n.id,
           description: n.body,

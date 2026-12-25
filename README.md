@@ -4,6 +4,10 @@ A private content calendar for one person: two YouTube channels and two Instagra
 
 - **Plan.** Click a day, write what it is, choose the accounts and the time. Drag a post to move it. No accounts, storage or payment needed.
 - **Look back.** Connect the accounts, and up to 500 earlier posts of each appear with views, reach, likes and charts. Videos scheduled in YouTube Studio show up too.
+- **One line is enough.** Type or say "Goa vlog kal shaam 7 baje dono insta" and the name, date, time and accounts fill themselves in. English, Hinglish and Hindi work.
+- **What works.** Analytics shows your best days and hours, why a post took off or fell flat, and which hits are worth posting again on the other account. It goes by your own posts only, and stays quiet when a difference could be luck.
+- **Ideas.** A board from first thought to ready. On a phone, share a Reel or a Short straight to it.
+- **Notifications.** Reminders, posts that take off, new milestones and a Monday recap reach your phone or computer with the website closed.
 - **Tick off by itself.** Post as you always do. The app finds the real post, matches it to your plan and shows its numbers there.
 - **Automatic posting, if you want it.** Add file storage, upload once, and a background worker publishes through the official YouTube and Instagram APIs, whether or not your browser is open.
 

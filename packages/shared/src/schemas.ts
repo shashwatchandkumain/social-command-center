@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import {
+  IDEA_STAGES,
   INSTAGRAM_MEDIA_TYPES,
   MEDIA_KINDS,
   NOTIFICATION_TYPES,
   PLATFORMS,
   PRIVACY_STATUSES,
   PUBLISH_METHODS,
+  PUSH_HOSTS,
   TARGET_STATUSES,
   YOUTUBE_CATEGORIES,
 } from './constants.ts';
@@ -150,6 +152,30 @@ export const templateInputSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(100)).max(100).default([]),
 });
 export type TemplateInput = z.infer<typeof templateInputSchema>;
+
+export const ideaInputSchema = z.object({
+  title: shortText(200).min(1, 'Write the idea first.'),
+  notes: shortText(5000).default(''),
+  stage: z.enum(IDEA_STAGES).default('idea'),
+});
+export type IdeaInput = z.infer<typeof ideaInputSchema>;
+export const ideaPatchSchema = z.object({ title: shortText(200).min(1, 'An idea needs a title.'), notes: shortText(5000), stage: z.enum(IDEA_STAGES) }).partial();
+export type IdeaPatch = z.infer<typeof ideaPatchSchema>;
+
+function isPushAddress(value: string): boolean {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return url.protocol === 'https:' && url.port === '' && !url.username && !url.password && PUSH_HOSTS.some((h) => h.test(url.hostname));
+}
+const base64Url = (length: number) => z.string().regex(new RegExp(`^[A-Za-z0-9_-]{${length}}=*$`), 'This is not a key from a browser.');
+export const pushDeviceSchema = z.object({
+  endpoint: z.string().max(1000).refine(isPushAddress, 'This browser’s notification service is not supported.'),
+  keys: z.object({ p256dh: base64Url(87), auth: base64Url(22) }),
+  /** Only reminds the server of this browser, without greeting it. */
+  quiet: z.boolean().default(false),
+});
+export type PushDevice = Pick<z.infer<typeof pushDeviceSchema>, 'endpoint' | 'keys'>;
+export const pushRemoveSchema = pushDeviceSchema.pick({ endpoint: true });
 
 export const analyticsQuerySchema = z.object({
   from: z.iso.date(),

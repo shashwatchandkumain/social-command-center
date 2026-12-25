@@ -4,6 +4,7 @@ import type { Config } from './config.ts';
 import { Vault } from './lib/crypto.ts';
 import { invalid } from './lib/errors.ts';
 import { createLogger, type Logger } from './lib/logger.ts';
+import { pushSender, type PushSender } from './lib/push.ts';
 import { Speed } from './lib/speed.ts';
 import { endpoints } from './platforms/endpoints.ts';
 import { createInstagram, type InstagramClient } from './platforms/instagram.ts';
@@ -21,6 +22,8 @@ export interface App {
   storage: Storage | null;
   youtube: YoutubeClient | null;
   instagram: InstagramClient | null;
+  /** Hands a notification to the service behind a browser. */
+  push: PushSender;
   speed: Speed;
   /** Replaceable clock, so tests can move time. */
   now: () => Date;
@@ -50,6 +53,7 @@ export function createApp(config: Config, overrides: Partial<App> = {}): App {
           endpoints: at,
         })
       : null,
+    push: pushSender(config.APP_URL),
     speed: new Speed(),
     now: () => new Date(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),

@@ -4,12 +4,16 @@ import {
   analyticsQuerySchema,
   resultsQuerySchema,
   bulkInputSchema,
+  ideaInputSchema,
+  ideaPatchSchema,
   markPostedSchema,
   mediaQuerySchema,
   oauthCompleteSchema,
   PLATFORMS,
   postInputSchema,
   profilePatchSchema,
+  pushDeviceSchema,
+  pushRemoveSchema,
   reorderSchema,
   rescheduleSchema,
   settingsPatchSchema,
@@ -26,10 +30,13 @@ import { requireStorage } from '../context.ts';
 import { scheduleSync } from '../jobs/queue.ts';
 import { conflict, notFound } from '../lib/errors.ts';
 import * as accounts from '../services/accounts.ts';
+import { getCoach } from '../services/coach.ts';
 import { exportWorkbook } from '../services/export.ts';
+import * as ideas from '../services/ideas.ts';
 import * as insights from '../services/insights.ts';
 import * as media from '../services/media.ts';
 import * as posts from '../services/posts.ts';
+import * as push from '../services/push.ts';
 import * as targets from '../services/targets.ts';
 import * as users from '../services/users.ts';
 import { parse, userId } from './http.ts';
@@ -48,6 +55,7 @@ export function apiRoutes(app: App): Router {
   r.get('/overview', async (req, res) => void res.json(await insights.getOverview(app, userId(req))));
   r.get('/analytics', async (req, res) => void res.json(await insights.getAnalytics(app, userId(req), parse(analyticsQuerySchema, req.query))));
   r.get('/results', async (req, res) => void res.json(await insights.getResults(app, userId(req), parse(resultsQuerySchema, req.query).days)));
+  r.get('/coach', async (req, res) => void res.json(await getCoach(app, userId(req))));
   r.get('/export', async (req, res) => {
     const { file, name } = await exportWorkbook(app, userId(req));
     res.attachment(name).type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(file);
@@ -161,7 +169,22 @@ export function apiRoutes(app: App): Router {
     res.json({ ok: true });
   });
 
+  // ── Ideas ──
+  r.get('/ideas', async (req, res) => void res.json(await ideas.listIdeas(sql, userId(req))));
+  r.post('/ideas', async (req, res) => void res.status(201).json(await ideas.addIdea(sql, userId(req), parse(ideaInputSchema, req.body))));
+  r.patch('/ideas/:id', async (req, res) => void res.json(await ideas.changeIdea(sql, userId(req), id(req), parse(ideaPatchSchema, req.body))));
+  r.delete('/ideas/:id', async (req, res) => {
+    await ideas.deleteIdea(sql, userId(req), id(req));
+    res.json({ ok: true });
+  });
+
   // ── Notifications ──
+  r.get('/push', async (_req, res) => void res.json({ publicKey: (await push.pushKeys(app)).publicKey }));
+  r.post('/push/devices', async (req, res) => void res.status(201).json({ sent: await push.addDevice(app, userId(req), parse(pushDeviceSchema, req.body)) }));
+  r.delete('/push/devices', async (req, res) => {
+    await push.removeDevice(sql, userId(req), parse(pushRemoveSchema, req.body).endpoint);
+    res.json({ ok: true });
+  });
   r.get('/notifications', async (req, res) => void res.json(await insights.listNotifications(app, userId(req))));
   r.post('/notifications/read', async (req, res) => {
     const { ids } = parse(z.object({ ids: z.array(uuid).max(100).optional() }), req.body ?? {});

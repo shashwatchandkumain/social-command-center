@@ -3,6 +3,8 @@ import { hostname } from 'node:os';
 import type { App } from '../context.ts';
 import { notify } from '../services/activity.ts';
 import { purgeAbandonedUploads } from '../services/media.ts';
+import { sendRecaps } from '../services/news.ts';
+import { deliver } from '../services/push.ts';
 import { displayTitle } from '../services/targets.ts';
 import { runPublishJob } from './publisher.ts';
 import { claimJob, extendLease, LEASE_SECONDS, scheduleSync, type Job } from './queue.ts';
@@ -64,6 +66,8 @@ export function startWorker(app: App): Worker {
           claimed = true;
           const task: Promise<void> = runJob(app, job, stopping.signal)
             .catch((err) => app.log.error({ err, jobId: job.id }, 'Job crashed; it will be picked up again when its lease ends'))
+            .then(() => deliver(app))
+            .catch((err) => app.log.warn({ err }, 'Could not send notifications'))
             .finally(() => running.delete(task));
           running.add(task);
         }
@@ -96,6 +100,8 @@ export async function everyMinute(app: App, workerId: string): Promise<void> {
   await remindUpcoming(app);
   await reviveOrphans(app);
   await purgeAbandonedUploads(app);
+  await sendRecaps(app);
+  await deliver(app);
 }
 
 export async function remindUpcoming(app: App): Promise<void> {

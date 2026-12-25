@@ -5,6 +5,7 @@ import {
   FileText,
   FlaskConical,
   Images,
+  Lightbulb,
   ListOrdered,
   LogOut,
   Menu as MenuIcon,
@@ -21,7 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { Suspense, useEffect, useState, type ComponentProps, type ReactNode } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { PlanDialog } from '@/features/plan/dialog.tsx';
 import { usePlan } from '@/features/plan/open.tsx';
 import { PostDialogs } from '@/features/posts/actions.tsx';
@@ -30,6 +31,7 @@ import { api } from '@/lib/api.ts';
 import { cn } from '@/lib/cn.ts';
 import { ago } from '@/lib/format.ts';
 import { queryClient, useAccounts, useChangeTheme, useExport, useOverview, useSystem } from '@/lib/queries.ts';
+import { turnOff } from '@/lib/push.ts';
 import { forget } from '@/lib/saved.ts';
 import { useUi } from '@/lib/ui-state.ts';
 import { NotificationBell } from './notifications.tsx';
@@ -42,6 +44,7 @@ import { UploadTray } from './upload-tray.tsx';
 const NAV = [
   { to: '/', label: 'Calendar', icon: <CalendarDays /> },
   { to: '/posts', label: 'Posts', icon: <Rows3 /> },
+  { to: '/ideas', label: 'Ideas', icon: <Lightbulb /> },
   { to: '/analytics', label: 'Analytics', icon: <ChartColumn /> },
 ];
 /** Only with file storage, because without it nothing can be uploaded. */
@@ -62,6 +65,7 @@ export function Logo({ className }: { className?: string }) {
 }
 
 export async function signOut(): Promise<void> {
+  await turnOff();
   await api.post('/auth/sign-out').catch(() => undefined);
   queryClient.clear();
   forget();
@@ -74,6 +78,7 @@ export function Shell({ me }: { me: MeDto }) {
   const { pathname } = useLocation();
   useThemeFromSettings(me);
   useShortcuts();
+  useOpenedFromOutside();
   useEffect(() => setMore(false), [pathname]);
 
   return (
@@ -166,6 +171,28 @@ function useShortcuts() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [plan, navigate]);
+}
+
+/** A tapped notification says which page it means, and the app's icon can offer to plan a post right away. */
+function useOpenedFromOutside() {
+  const navigate = useNavigate();
+  const plan = usePlan((s) => s.open);
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMessage = (e: MessageEvent<{ open?: unknown }>) => {
+      if (typeof e.data?.open === 'string' && /^\/(?!\/)/.test(e.data.open)) void navigate(e.data.open);
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    navigator.serviceWorker.startMessages();
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [navigate]);
+  const wanted = params.get('plan') === 'new';
+  useEffect(() => {
+    if (!wanted) return;
+    setParams((p) => (p.delete('plan'), p), { replace: true });
+    plan();
+  }, [wanted, plan, setParams]);
 }
 
 function Sidebar({ me }: { me: MeDto }) {

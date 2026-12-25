@@ -15,10 +15,11 @@ export default function Privacy() {
       <Part title="What it reads and keeps">
         <List>
           <li>The email address used to sign in. Supabase Auth handles the sign-in and stores the password in hashed form.</li>
-          <li>Plans, captions, notes and files added in the app.</li>
+          <li>Plans, ideas, captions, notes and files added in the app.</li>
           <li>For a connected YouTube channel: its name, picture and subscriber count, its videos with titles, descriptions, pictures and release times, and their statistics from YouTube Analytics.</li>
           <li>For a connected Instagram account: its name, picture and follower count, its posts with captions and pictures, and their insights.</li>
           <li>The access keys that YouTube and Instagram issue. They are stored encrypted and never sent to the browser.</li>
+          <li>If notifications are turned on for a device: the address its browser hands out for them, until they are turned off there.</li>
         </List>
       </Part>
       <Part title="What it does with this">
@@ -27,6 +28,7 @@ export default function Privacy() {
       </Part>
       <Part title="Who else handles it">
         <p>The app runs on hosting providers that store and process its data on the owner’s behalf: Render for the server, Supabase for the database and sign-in, and, if file uploads are set up, a storage provider such as Cloudflare R2. Nobody else receives it.</p>
+        <p>Two features go through the maker of your browser, and only if you use them. Notifications travel through its delivery service, encrypted so that only your device can read them. Speaking instead of typing uses the browser’s own speech recognition, which may send the sound to its maker to turn it into text. This app never receives or keeps the sound.</p>
       </Part>
       <Part title="Google user data">
         <p>

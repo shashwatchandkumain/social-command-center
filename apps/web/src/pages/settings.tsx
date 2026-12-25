@@ -21,6 +21,7 @@ import { LoadError, PageHeader, Skeleton } from '@/components/ui/misc.tsx';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/overlays.tsx';
 import { copyText } from '@/features/posts/actions.tsx';
 import { api, messageOf } from '@/lib/api.ts';
+import { useInstall, usePush } from '@/lib/push.ts';
 import { cn } from '@/lib/cn.ts';
 import { ago, bytes } from '@/lib/format.ts';
 import { queryClient, useChangeTheme, useExport, useMe, useSaveSettings, useSystem } from '@/lib/queries.ts';
@@ -204,13 +205,49 @@ function Notifications({ settings }: { settings: UserSettings }) {
   const save = useSaveSettings();
   const set = (type: NotificationType, on: boolean) => save.mutate({ notificationPrefs: { ...settings.notificationPrefs, [type]: on } });
   return (
-    <Section id="notifications" title="Notifications" hint="Shown in this app. Email delivery is not set up in this version.">
+    <Section id="notifications" title="Notifications" hint="Shown in this app, and on every device where you turn them on.">
+      <ThisDevice />
       <div className="divide-y">
         {NOTIFICATION_TYPES.map((t) => (
           <SwitchRow key={t} label={NOTIFICATION_TYPE_LABEL[t]} checked={settings.notificationPrefs[t] ?? true} onChange={(on) => set(t, on)} />
         ))}
       </div>
     </Section>
+  );
+}
+
+const DEVICE_HINT: Partial<Record<ReturnType<typeof usePush>['state'], string>> = {
+  off: 'Arrive even while this site is closed.',
+  on: 'Arrive even while this site is closed.',
+  blocked: 'Blocked in this browser. Allow them for this site in the browser’s settings, then come back.',
+  install: 'On an iPhone or iPad, first tap Share, then Add to Home Screen. Open the app from there and turn them on here.',
+  unsupported: 'This browser cannot do this. Chrome, Edge, Firefox and Safari can.',
+};
+
+function ThisDevice() {
+  const push = usePush();
+  const { installed, install } = useInstall();
+  return (
+    <div className="mb-3 divide-y rounded-xl bg-surface px-4 py-1.5">
+      <SwitchRow
+        label="Notifications on this device"
+        hint={DEVICE_HINT[push.state]}
+        checked={push.state === 'on'}
+        disabled={push.busy || !['on', 'off'].includes(push.state)}
+        onChange={(on) => void (on ? push.turnOn() : push.turnOff())}
+      />
+      {install && !installed && (
+        <div className="flex items-center justify-between gap-4 py-2.5">
+          <div>
+            <p className="text-[13px] font-medium">Install as an app</p>
+            <p className="mt-0.5 text-xs text-faint">Its own icon and window. On a phone you can share Reels and Shorts to it as ideas.</p>
+          </div>
+          <Button size="sm" onClick={install}>
+            <Download /> Install
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 

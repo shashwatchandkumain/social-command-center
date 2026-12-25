@@ -1,0 +1,21 @@
+{
+  "name": "Social Command Center",
+  "short_name": "Command Center",
+  "description": "Plan your YouTube and Instagram posts and see how they do.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#151412",
+  "theme_color": "#151412",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Plan a post", "url": "/?plan=new", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Ideas", "url": "/ideas", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
+  "share_target": { "action": "/ideas", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } }
+}

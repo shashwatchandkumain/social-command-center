@@ -117,6 +117,9 @@ export const NOTIFICATION_TYPES = [
   'job_delayed',
   'account_reauth',
   'manual_reminder',
+  'post_hit',
+  'milestone',
+  'weekly_recap',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
@@ -127,4 +130,15 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   job_delayed: 'A scheduled post is running late',
   account_reauth: 'An account needs reconnecting',
   manual_reminder: 'It is time to post something by hand',
+  post_hit: 'A post takes off',
+  milestone: 'An account reaches a round number of followers',
+  weekly_recap: 'Your week in numbers, every Monday morning',
 };
+
+/** Round numbers worth celebrating. */
+export const MILESTONES = [50, 100, 250, 500, 1000, 2500, 5000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000, 2_500_000, 5_000_000, 10_000_000];
+export const IDEA_STAGES = ['idea', 'making', 'ready'] as const;
+export type IdeaStage = (typeof IDEA_STAGES)[number];
+
+/** The services browsers use to deliver notifications. The server sends to nothing else. */
+export const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^jmt17\.google\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/, /\.push\.apple\.com$/];

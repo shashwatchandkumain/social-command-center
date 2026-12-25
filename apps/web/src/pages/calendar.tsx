@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger, Tip } from '@/components/ui/ov
 import { readable, useFreshOnOpen, useRefresh } from '@/features/accounts/actions.tsx';
 import { CalendarView } from '@/features/calendar/calendar-view.tsx';
 import type { StatusGroup } from '@/features/calendar/status-groups.ts';
+import { NextMove } from '@/features/coach/next-move.tsx';
 import { Due } from '@/features/plan/due.tsx';
 import { PlanButton } from '@/features/plan/open.tsx';
 import { useOpenPost } from '@/features/posts/sheet-link.ts';
@@ -50,6 +51,7 @@ export default function CalendarPage() {
         ))}
       </div>
       {overview && <Due items={overview.due} />}
+      <NextMove accounts={accounts} />
       {overview && overview.counts.failed > 0 && (
         <Notice tone="bad" className="mb-4" action={<Button asChild size="xs"><Link to="/posts?status=failed">See why</Link></Button>}>
           {plural(overview.counts.failed, 'post')} could not be published.
