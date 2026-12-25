@@ -161,7 +161,7 @@ export const useMedia = (filters: MediaFilters, enabled = true) =>
     enabled,
   });
 
-const SCHEDULE_KEYS = ['targets', 'target', 'logs', 'post', 'drafts', 'overview', 'accounts', 'notifications', 'media', 'captions', 'coach'];
+const SCHEDULE_KEYS = ['targets', 'target', 'logs', 'post', 'drafts', 'overview', 'accounts', 'notifications', 'media', 'captions', 'coach', 'ideas'];
 /** Call after anything that changes a post, so every page agrees. */
 export const refreshSchedule = () =>
   Promise.all(SCHEDULE_KEYS.map((key) => queryClient.invalidateQueries({ queryKey: [key] })));

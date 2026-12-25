@@ -9,6 +9,7 @@ import {
   PUBLISH_METHODS,
   PUSH_HOSTS,
   TARGET_STATUSES,
+  UPLOAD_STATES,
   YOUTUBE_CATEGORIES,
 } from './constants.ts';
 import { isValidTimezone } from './time.ts';
@@ -159,8 +160,10 @@ export const ideaInputSchema = z.object({
   stage: z.enum(IDEA_STAGES).default('idea'),
 });
 export type IdeaInput = z.infer<typeof ideaInputSchema>;
-export const ideaPatchSchema = z.object({ title: shortText(200).min(1, 'An idea needs a title.'), notes: shortText(5000), stage: z.enum(IDEA_STAGES) }).partial();
+export const ideaPatchSchema = z.object({ title: shortText(200).min(1, 'An idea needs a title.'), notes: shortText(5000), stage: z.enum(IDEA_STAGES), series: shortText(120), part: z.number().int().min(1).max(999).nullable(), hidden: z.boolean() }).partial();
 export type IdeaPatch = z.infer<typeof ideaPatchSchema>;
+export const uploadMarkSchema = z.object({ ids: z.array(uuid).min(1).max(300), accountId: uuid, state: z.enum(UPLOAD_STATES) });
+export type UploadMark = z.infer<typeof uploadMarkSchema>;
 
 function isPushAddress(value: string): boolean {
   if (!URL.canParse(value)) return false;

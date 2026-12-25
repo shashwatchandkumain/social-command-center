@@ -6,6 +6,8 @@ import {
   bulkInputSchema,
   ideaInputSchema,
   ideaPatchSchema,
+  uploadMarkSchema,
+  videoImportSchema,
   markPostedSchema,
   mediaQuerySchema,
   oauthCompleteSchema,
@@ -172,6 +174,8 @@ export function apiRoutes(app: App): Router {
   // ── Ideas ──
   r.get('/ideas', async (req, res) => void res.json(await ideas.listIdeas(sql, userId(req))));
   r.post('/ideas', async (req, res) => void res.status(201).json(await ideas.addIdea(sql, userId(req), parse(ideaInputSchema, req.body))));
+  r.post('/ideas/import', async (req, res) => void res.json(await ideas.importVideos(sql, userId(req), parse(videoImportSchema, req.body).videos)));
+  r.post('/ideas/uploads', async (req, res) => void res.json(await ideas.markUploads(sql, userId(req), parse(uploadMarkSchema, req.body))));
   r.patch('/ideas/:id', async (req, res) => void res.json(await ideas.changeIdea(sql, userId(req), id(req), parse(ideaPatchSchema, req.body))));
   r.delete('/ideas/:id', async (req, res) => {
     await ideas.deleteIdea(sql, userId(req), id(req));

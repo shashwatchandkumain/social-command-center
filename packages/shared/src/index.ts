@@ -5,3 +5,4 @@ export * from './time.ts';
 export * from './dto.ts';
 export * from './quick.ts';
 export * from './timing.ts';
+export * from './videos.ts';

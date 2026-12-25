@@ -1,6 +1,6 @@
 import type { IdeaDto, IdeaStage } from '@scc/shared';
 import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
-import { ArrowRight, CalendarPlus, Ellipsis, Lightbulb, Pencil, Trash2 } from 'lucide-react';
+import { ArrowRight, CalendarPlus, ClipboardPaste, Ellipsis, Lightbulb, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button.tsx';
@@ -8,22 +8,32 @@ import { Field, Input, Segmented, Textarea } from '@/components/ui/fields.tsx';
 import { Card, Empty, LoadError, PageHeader, Skeleton } from '@/components/ui/misc.tsx';
 import { Dialog, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/overlays.tsx';
 import { useIdeas, useSaveIdea } from '@/features/ideas/data.ts';
+import { ImportDialog } from '@/features/ideas/import-dialog.tsx';
 import { shared, type SharedIdea } from '@/features/ideas/shared.ts';
+import { Videos } from '@/features/ideas/videos.tsx';
 import { usePlan } from '@/features/plan/open.tsx';
 import { Listening, SpeakButton, useSpeech } from '@/features/plan/speech.tsx';
 import { cn } from '@/lib/cn.ts';
 import { ago } from '@/lib/format.ts';
+import { useAccounts } from '@/lib/queries.ts';
 
 const STAGES: Array<{ value: IdeaStage; label: string; hint: string }> = [
   { value: 'idea', label: 'Ideas', hint: 'Anything you might make' },
   { value: 'making', label: 'Making', hint: 'Shooting or editing now' },
   { value: 'ready', label: 'Ready', hint: 'Finished, only needs a date' },
 ];
-type Draft = SharedIdea & { id?: string };
+type Draft = SharedIdea & { id?: string; series?: string; part?: number | null };
 
 export default function Ideas() {
   const [params, setParams] = useSearchParams();
-  const { data: ideas, error, refetch } = useIdeas();
+  const { data: all, error, refetch } = useIdeas();
+  const { data: accounts } = useAccounts();
+  const ideas = all?.filter((i) => !i.series);
+  const videos = all?.filter((i) => i.series) ?? [];
+  // Loose ideas come first until there are videos to keep track of.
+  const asked = params.get('show');
+  const show = asked === 'board' || asked === 'videos' ? asked : videos.length ? 'videos' : 'board';
+  const [importing, setImporting] = useState(false);
   const save = useSaveIdea();
   const plan = usePlan((s) => s.open);
   const [stage, setStage] = useState<IdeaStage>('idea');
@@ -35,7 +45,7 @@ export default function Ideas() {
     const draft = shared(params);
     if (!draft) return;
     setEditing(draft);
-    setParams({}, { replace: true });
+    setParams({ show: 'board' }, { replace: true });
   }, [params, setParams]);
 
   const of = (s: IdeaStage) => ideas?.filter((i) => i.stage === s) ?? [];
@@ -52,18 +62,39 @@ export default function Ideas() {
 
   return (
     <>
-      <PageHeader title="Ideas" sub="Write it down now, give it a date later." />
-      <QuickAdd onAdd={(title) => save.add({ title }, () => setStage('idea'))} />
+      <PageHeader
+        title="Ideas"
+        sub={show === 'videos' ? 'Every video you made, and where it is up.' : 'Write it down now, give it a date later.'}
+        actions={
+          <>
+            <Segmented
+              label="View"
+              value={show}
+              onChange={(v) => setParams({ show: v }, { replace: true })}
+              options={[
+                { value: 'videos', label: 'Videos' },
+                { value: 'board', label: 'Ideas' },
+              ]}
+            />
+            <Button onClick={() => setImporting(true)}>
+              <ClipboardPaste /> Update list
+            </Button>
+          </>
+        }
+      />
+      {show === 'board' && <QuickAdd onAdd={(title) => save.add({ title }, () => setStage('idea'))} />}
       {error && !ideas ? (
         <Card>
           <LoadError error={error} retry={() => void refetch()} />
         </Card>
-      ) : !ideas ? (
+      ) : !ideas || (show === 'videos' && !accounts) ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {STAGES.map((s) => (
             <Skeleton key={s.value} className="h-64 rounded-xl max-lg:not-first:hidden" />
           ))}
         </div>
+      ) : show === 'videos' ? (
+        <Videos videos={videos} accounts={accounts!} onEdit={setEditing} onImport={() => setImporting(true)} />
       ) : (
         <>
           <Segmented className="mb-4 flex lg:hidden" label="Stage" value={stage} onChange={setStage} options={STAGES.map((s) => ({ value: s.value, label: <>{s.label} <span className="text-faint">{of(s.value).length}</span></> }))} />
@@ -88,13 +119,14 @@ export default function Ideas() {
           </DndContext>
         </>
       )}
+      {importing && <ImportDialog ideas={all ?? []} accounts={accounts ?? []} onClose={() => setImporting(false)} />}
       {editing && (
         <Editor
           draft={editing}
           onClose={() => setEditing(null)}
           onSave={({ id, ...rest }) => {
             if (id) save.change(id, rest);
-            else save.add(rest);
+            else save.add({ title: rest.title, notes: rest.notes, stage: rest.stage });
             setEditing(null);
           }}
         />
@@ -206,9 +238,9 @@ function Editor({ draft, onClose, onSave }: { draft: Draft; onClose: () => void;
   return (
     <Dialog
       open
-      keep={d.title !== draft.title || d.notes !== draft.notes}
+      keep={d.title !== draft.title || d.notes !== draft.notes || d.series !== draft.series || d.part !== draft.part}
       onOpenChange={onClose}
-      title={draft.id ? 'Idea' : 'New idea'}
+      title={draft.series ? 'Edit video' : draft.id ? 'Idea' : 'New idea'}
       footer={
         <Button variant="primary" type="submit" form="idea">
           Save
@@ -222,13 +254,23 @@ function Editor({ draft, onClose, onSave }: { draft: Draft; onClose: () => void;
         onSubmit={(e) => {
           e.preventDefault();
           setStrict(true);
-          if (d.title.trim()) onSave({ id: d.id, title: d.title.trim(), notes: d.notes.trim(), stage: d.stage });
+          if (d.title.trim()) onSave({ id: d.id, title: d.title.trim(), notes: d.notes.trim(), stage: d.stage, ...(d.id && { series: d.series?.trim() ?? '', part: d.part ?? null }) });
         }}
       >
-        <Field label="Idea" error={strict && !d.title.trim() ? 'Give it a name.' : undefined}>
+        <Field label={draft.series ? 'Name' : 'Idea'} error={strict && !d.title.trim() ? 'Give it a name.' : undefined}>
           {(ids) => <Input {...ids} autoFocus={!d.title} maxLength={200} autoComplete="off" value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} />}
         </Field>
-        <Field label="Hook, script, links" aside="Optional">
+        {draft.id && (
+          <div className="grid grid-cols-[1fr_96px] gap-3">
+            <Field label="Series" aside={draft.series ? undefined : 'Moves it to Videos'}>
+              {(ids) => <Input {...ids} maxLength={120} autoComplete="off" value={d.series ?? ''} onChange={(e) => setD({ ...d, series: e.target.value })} />}
+            </Field>
+            <Field label="Part">
+              {(ids) => <Input {...ids} type="number" inputMode="numeric" min={1} max={999} value={d.part ?? ''} onChange={(e) => setD({ ...d, part: Math.min(999, Math.max(0, Math.floor(e.target.valueAsNumber || 0))) || null })} />}
+            </Field>
+          </div>
+        )}
+        <Field label={draft.series ? 'Notes' : 'Hook, script, links'} aside="Optional">
           {(ids) => <Textarea {...ids} className="max-h-[40dvh] min-h-32" maxLength={5000} value={d.notes} onChange={(e) => setD({ ...d, notes: e.target.value })} />}
         </Field>
         <div>

@@ -139,6 +139,9 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
 export const MILESTONES = [50, 100, 250, 500, 1000, 2500, 5000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000, 2_500_000, 5_000_000, 10_000_000];
 export const IDEA_STAGES = ['idea', 'making', 'ready'] as const;
 export type IdeaStage = (typeof IDEA_STAGES)[number];
+/** Where a video stands on one account: still to upload, up, or never meant for it. */
+export const UPLOAD_STATES = ['todo', 'done', 'skip'] as const;
+export type UploadState = (typeof UPLOAD_STATES)[number];
 
 /** The services browsers use to deliver notifications. The server sends to nothing else. */
 export const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^jmt17\.google\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/, /\.push\.apple\.com$/];

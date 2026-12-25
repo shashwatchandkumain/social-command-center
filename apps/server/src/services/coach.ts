@@ -1,6 +1,7 @@
 import { MILESTONES, type CoachDto, type JudgedPostDto, type Platform } from '@scc/shared';
 import { DateTime } from 'luxon';
 import type { App } from '../context.ts';
+import { sameName } from '../lib/names.ts';
 import { findingsOf, gridOf, judge, reasonsFor, timingOf, type Judged, type Sample } from '../lib/patterns.ts';
 import { soundsLike } from './imports.ts';
 import { usualViewsOf } from './insights.ts';
@@ -131,11 +132,9 @@ function samePost(post: JudgedPostDto, other: Row): boolean {
   return soundsLike(post.title, theirs) || soundsLike(other.title || other.caption.slice(0, 120), `${post.title} ${post.caption}`) || Math.abs(Date.parse(post.publishedAt) - other.moment.getTime()) < 12 * HOUR;
 }
 
-const plain = (name: string) => name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '').replace(/(official|channel|yt|tv)$/, '');
 /** The account of the same name on the other platform. */
 export function sisterOf<T extends Pick<Account, 'platform' | 'label' | 'username'>>(a: T, accounts: T[]): T | null {
-  const names = (x: T) => [x.label, x.username ?? ''].map(plain).filter((s) => s.length >= 4);
-  const others = accounts.filter((o) => o.platform !== a.platform && names(o).some((x) => names(a).some((y) => x === y || (Math.min(x.length, y.length) >= 6 && (x.startsWith(y) || y.startsWith(x))))));
+  const others = accounts.filter((o) => o.platform !== a.platform && sameName([o.label, o.username], [a.label, a.username]));
   return others.length === 1 ? others[0]! : null;
 }
 

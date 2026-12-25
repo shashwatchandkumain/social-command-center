@@ -6,8 +6,10 @@ import type {
   Platform,
   PublishMethod,
   TargetStatus,
+  UploadState,
 } from './constants.ts';
 import type { InstagramMetadata, TemplateInput, YoutubeMetadata } from './schemas.ts';
+import type { VideoInput } from './videos.ts';
 
 /** Shapes returned by the API. Instants are UTC ISO strings. `null` metrics mean "not available", never zero. */
 
@@ -296,8 +298,27 @@ export interface IdeaDto {
   title: string;
   notes: string;
   stage: IdeaStage;
+  /** Empty for a loose idea. A video always belongs to a series, even if it is the only one in it. */
+  series: string;
+  part: number | null;
+  channel: string;
+  hidden: boolean;
+  details: VideoDetails;
+  uploads: Array<{
+    accountId: string;
+    state: UploadState;
+    /** The post on the calendar that was recognised as this video. */
+    post: { id: string; at: string; kind: 'published' | 'scheduled' | 'planned' } | null;
+  }>;
   createdAt: string;
   updatedAt: string;
+}
+/** The texts that go with an upload. */
+export type VideoDetails = Pick<VideoInput, 'version' | 'seconds' | 'youtubeTitle' | 'otherTitles' | 'description' | 'tags' | 'comment' | 'caption' | 'script'>;
+export interface ImportedDto {
+  added: number;
+  changed: number;
+  same: number;
 }
 
 export interface TemplateDto extends TemplateInput {
