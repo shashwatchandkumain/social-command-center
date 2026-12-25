@@ -1,7 +1,7 @@
 import type { AccountDto, TargetDto } from '@scc/shared';
 import { PLATFORM_NAME } from '@scc/shared';
 import { CalendarDays, CircleCheck, ExternalLink, List, Plug } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { AccountAvatar, ConnectionStatus, handleOf } from '@/components/platform.tsx';
 import { Button } from '@/components/ui/button.tsx';
@@ -14,7 +14,7 @@ import { ListHead, PostList } from '@/features/posts/list.tsx';
 import { StatRow } from '@/features/results/parts.tsx';
 import { summaryStats } from '@/features/results/summary.tsx';
 import { compact, plural, useDates } from '@/lib/format.ts';
-import { useAccounts, useResults, useTargets } from '@/lib/queries.ts';
+import { useAccounts, useResults, useTargetPages, useTargets } from '@/lib/queries.ts';
 
 /** One channel on its own: what is scheduled and what went out, as lists or on a calendar. */
 export default function Channel() {
@@ -98,8 +98,9 @@ function Header({ account: a }: { account: AccountDto }) {
 
 /** The last four weeks of this account at a glance. */
 function Numbers({ account }: { account: AccountDto }) {
-  const { data } = useResults(28);
+  const { data, error } = useResults(28);
   const mine = data?.accounts.find((a) => a.accountId === account.id);
+  if (!data && !error && account.lastSyncedAt) return <Skeleton className="mb-6 h-[181px] w-full rounded-xl lg:h-[94px]" />;
   if (!mine?.to) return null;
   return (
     <Card className="mb-6 px-1.5 py-1.5" aria-label="Last 28 days">
@@ -109,11 +110,10 @@ function Numbers({ account }: { account: AccountDto }) {
 }
 
 function Lists({ account }: { account: AccountDto }) {
-  const [limit, setLimit] = useState(30);
   const dates = useDates();
   const planned = useTargets({ accountId: [account.id], status: ['scheduled', 'uploading', 'processing'], sort: 'scheduled_asc', limit: 200 });
   const failed = useTargets({ accountId: [account.id], status: ['failed'], sort: 'scheduled_asc', limit: 50 });
-  const posted = useTargets({ accountId: [account.id], status: ['published'], sort: 'published_desc', limit });
+  const posted = useTargetPages({ accountId: [account.id], status: ['published'], sort: 'published_desc' }, 30);
   const noun = account.platform === 'youtube' ? 'videos' : 'posts';
   const days = useMemo(() => {
     const map = new Map<string, TargetDto[]>();
@@ -163,9 +163,9 @@ function Lists({ account }: { account: AccountDto }) {
                 <PostList head={false} items={posts} showAccount={false} when={(t) => dates.time(t.publishedAt!)} />
               </section>
             ))}
-            {posted.data.total > posted.data.items.length && limit < 1000 && (
+            {posted.hasNextPage && (
               <div className="p-3 text-center">
-                <Button size="sm" onClick={() => setLimit((l) => Math.min(1000, l + 30))}>
+                <Button size="sm" loading={posted.isFetchingNextPage} onClick={() => void posted.fetchNextPage()}>
                   Show more
                 </Button>
               </div>

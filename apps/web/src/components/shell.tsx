@@ -30,6 +30,7 @@ import { api } from '@/lib/api.ts';
 import { cn } from '@/lib/cn.ts';
 import { ago } from '@/lib/format.ts';
 import { queryClient, useAccounts, useChangeTheme, useExport, useOverview, useSystem } from '@/lib/queries.ts';
+import { forget } from '@/lib/saved.ts';
 import { useUi } from '@/lib/ui-state.ts';
 import { NotificationBell } from './notifications.tsx';
 import { AccountAvatar } from './platform.tsx';
@@ -63,6 +64,7 @@ export function Logo({ className }: { className?: string }) {
 export async function signOut(): Promise<void> {
   await api.post('/auth/sign-out').catch(() => undefined);
   queryClient.clear();
+  forget();
   window.location.assign('/login');
 }
 
@@ -84,9 +86,11 @@ export function Shell({ me }: { me: MeDto }) {
         <Topbar />
         <Banners me={me} />
         <main id="main" className={cn('mx-auto w-full flex-1 px-4 pt-3 pb-28 sm:px-6 lg:px-8 lg:pt-7 lg:pb-12', pathname === '/' ? 'max-w-[1560px]' : 'max-w-[1240px]')}>
-          <Suspense fallback={<PageSkeleton />}>
-            <Outlet />
-          </Suspense>
+          <div key={pathname} className="animate-page">
+            <Suspense fallback={<PageSkeleton />}>
+              <Outlet />
+            </Suspense>
+          </div>
         </main>
       </div>
       <BottomNav onMore={() => setMore(true)} />

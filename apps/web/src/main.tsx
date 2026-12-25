@@ -1,9 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { Toaster } from 'sonner';
-import { App } from './app.tsx';
+import { App, firstPage } from './app.tsx';
 import { TipProvider } from './components/ui/overlays.tsx';
 import { preload, queryClient } from './lib/queries.ts';
+import { rememberOnLeave, restore } from './lib/saved.ts';
 import { useUi } from './lib/ui-state.ts';
 import './styles.css';
 
@@ -20,9 +21,13 @@ function Toasts() {
   );
 }
 
+restore(queryClient);
+rememberOnLeave(queryClient);
 preload();
+const ready = firstPage();
 // Coming back with the Back button from Google's or Meta's page would show this one frozen mid-click.
 window.addEventListener('pageshow', (e) => e.persisted && window.location.reload());
+await ready;
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={queryClient}>
     <TipProvider delayDuration={350}>

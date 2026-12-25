@@ -12,17 +12,22 @@ export class ApiError extends Error {
   }
 }
 
+/** A free server that has gone to sleep needs about a minute to wake up. After that, waiting longer does not help. */
+const GIVE_UP_MS = 90_000;
+
 async function send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+  const timeout = AbortSignal.timeout(GIVE_UP_MS);
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
-      signal,
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       headers: body === undefined ? undefined : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err;
+    if (timeout.aborted) throw new ApiError(0, 'timeout', 'The server is taking too long to answer. Try again in a moment.');
     throw new ApiError(0, 'offline', 'Could not reach the server. Check your connection and try again.');
   }
   if (!res.ok) {

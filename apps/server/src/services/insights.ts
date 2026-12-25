@@ -207,6 +207,7 @@ export async function getSystemStatus(app: App): Promise<SystemStatusDto> {
   return {
     sandbox: config.sandbox,
     worker: { online: Boolean(beat?.online), lastSeenAt: beat?.at?.toISOString() ?? null },
+    speed: app.speed.p95(),
     database: true,
     storage: {
       configured: app.storage !== null,

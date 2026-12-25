@@ -89,3 +89,10 @@ Each account in a post is its own *target* with its own caption, time, status an
   - Instagram has no history of follower counts either, so they are recorded from the day you connect.
   - Reach over several days is each day's reach added up. Someone reached on two days counts twice.
   - Results are collected every six hours for the 50 latest posts of each account, and once a week for up to 500. A free server that sleeps catches up when you open the app. Stories are left out, because their numbers disappear after 24 hours.
+
+## Speed and safety nets
+
+- **Opening the site.** The browser keeps the last answers (`lib/saved.ts`), so the next visit starts with them and refreshes in the background. No session or token is in there, and signing out empties it. This does for one person what a Redis cache would do for many, without another service.
+- **Lists** come a page at a time. Actions show their result before the server has answered and are taken back if it refuses (`lib/optimistic.ts`).
+- **Logs.** Every answer has an `x-request-id`. Answers slower than 1.5 seconds and errors are logged with it. **Settings → System status** shows the time within which 95 of 100 answers are ready.
+- **Updates.** GitHub runs the type check, the build and every test after each push (`.github/workflows/check.yml`).

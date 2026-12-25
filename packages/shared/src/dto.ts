@@ -53,6 +53,8 @@ export interface MeDto {
 export interface SystemStatusDto {
   sandbox: boolean;
   worker: { online: boolean; lastSeenAt: string | null };
+  /** How long the server needs for 95 of 100 answers. Null until there are enough to tell. */
+  speed: { p95Ms: number; answers: number } | null;
   database: true;
   storage: { configured: boolean; missing: string[]; problem: string | null; maxUploadBytes: number; publicForInstagram: boolean };
   youtube: { configured: boolean; missing: string[]; redirectUri: string };

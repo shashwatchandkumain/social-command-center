@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { ApiErrorBody } from '@scc/shared';
@@ -13,6 +14,8 @@ import { apiRoutes } from './routes/api.ts';
 import { authRoutes } from './routes/auth.ts';
 import { sameOrigin } from './routes/http.ts';
 
+const SLOW_MS = 1500;
+
 const errorHandler =
   (log: Logger): ErrorRequestHandler =>
   (err, req, res, _next) => {
@@ -21,7 +24,7 @@ const errorHandler =
     else if (err?.type === 'entity.parse.failed') known = new AppError(400, 'bad_json', 'The request could not be read.');
     else if (err?.type === 'entity.too.large') known = new AppError(413, 'too_large', 'The request is too large.');
     else {
-      log.error({ err, method: req.method, path: req.path }, 'Request failed');
+      log.error({ err, requestId: res.getHeader('x-request-id'), method: req.method, path: req.path }, 'Request failed');
       known = new AppError(500, 'internal', 'Something went wrong on the server. Try again.');
     }
     const body: ApiErrorBody = { error: { code: known.code, message: known.message, details: known.details } };
@@ -59,8 +62,18 @@ export function createServer(app: App, webDir?: string, auth: Auth = createAuth(
   });
 
   const api = express.Router();
-  api.use((_req, res, next) => {
+  api.use((req, res, next) => {
     res.set('cache-control', 'no-store');
+    const [requestId, start] = [randomUUID(), performance.now()];
+    res.set('x-request-id', requestId);
+    res.on('finish', () => {
+      const ms = Math.round(performance.now() - start);
+      app.speed.add(ms);
+      // The route, not the address, which could hold ids or search words.
+      const about = { requestId, method: req.method, route: `${req.baseUrl}${req.route?.path ?? ''}`, status: res.statusCode, ms };
+      if (ms >= SLOW_MS) app.log.warn(about, 'Slow answer');
+      else app.log.debug(about, 'Answered');
+    });
     next();
   });
   api.use(

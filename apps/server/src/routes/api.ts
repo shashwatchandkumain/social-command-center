@@ -102,14 +102,7 @@ export function apiRoutes(app: App): Router {
   // ── Posts (everything written once, for all accounts) ──
   r.post('/posts', async (req, res) => void res.status(201).json(await posts.createPost(app, userId(req), parse(postInputSchema, req.body))));
   r.post('/posts/bulk', async (req, res) => void res.status(201).json(await posts.bulkSchedule(app, userId(req), parse(bulkInputSchema, req.body))));
-  r.get('/posts/drafts', async (req, res) => {
-    // Drafts are listed as posts, because a draft may not have an account yet.
-    const rows = await sql`
-      select p.id from scc.posts p where p.user_id = ${userId(req)} and p.source = 'app'
-        and not exists (select 1 from scc.post_targets t where t.post_id = p.id and t.status <> 'draft')
-      order by p.updated_at desc limit 100`;
-    res.json(await Promise.all(rows.map((row) => posts.getPost(app, userId(req), row.id))));
-  });
+  r.get('/posts/drafts', async (req, res) => void res.json(await posts.listDrafts(app, userId(req))));
   r.get('/posts/:id', async (req, res) => void res.json(await posts.getPost(app, userId(req), id(req))));
   r.put('/posts/:id', async (req, res) => void res.json(await posts.updatePost(app, userId(req), id(req), parse(postInputSchema, req.body))));
   r.delete('/posts/:id', async (req, res) => void res.json(await posts.deletePost(app, userId(req), id(req))));

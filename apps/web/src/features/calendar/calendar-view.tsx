@@ -146,7 +146,7 @@ export function CalendarView({ accounts, groups, filters, lead }: { accounts: Ac
       {lead}
       {error && !data && <p role="alert" className="mb-3 text-[13px] text-bad">{messageOf(error)}</p>}
 
-      {view === 'month' && <MonthGrid days={range.days} month={date.slice(0, 7)} byDay={byDay} narrow={narrow} {...actions} />}
+      {view === 'month' && <MonthGrid days={range.days} month={date.slice(0, 7)} byDay={byDay} narrow={narrow} waiting={shown && !data} {...actions} />}
       {view === 'week' && <WeekBoard days={range.days} date={date} setDate={(d) => go({ date: d })} accounts={accounts} byDay={byDay} narrow={narrow} {...actions} />}
       {view === 'list' && <DayList days={range.days} byDay={byDay} waiting={shown && !data} />}
       <Hints />

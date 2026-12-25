@@ -240,6 +240,9 @@ function System() {
           <Row ok title="Database">
             Connected.
           </Row>
+          <Row ok={!s.speed || s.speed.p95Ms < 1500} title="Speed">
+            {s.speed ? `95 of 100 answers are ready within ${s.speed.p95Ms} ms, going by the latest ${s.speed.answers}. The way to you comes on top.` : 'Measured once the server has answered a few more requests.'}
+          </Row>
           <Row ok={s.storage.configured && !s.storage.problem} title="File storage" missing={s.storage.missing}>
             {s.storage.problem ?? (!s.storage.configured ? 'Only needed to upload files and post automatically. Planning works without it.' : `Connected. Files up to ${bytes(s.storage.maxUploadBytes)}.${s.storage.publicForInstagram ? '' : ' Instagram cannot reach this address, so Instagram posts will fail.'}`)}
           </Row>

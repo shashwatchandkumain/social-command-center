@@ -1,5 +1,6 @@
 import type { TargetDto } from '@scc/shared';
 import { PlatformIcon, platformBg } from '@/components/platform.tsx';
+import { Skeleton } from '@/components/ui/misc.tsx';
 import { useOpenPost } from '@/features/posts/sheet-link.ts';
 import { can, describeStatus, momentOf } from '@/features/posts/status.tsx';
 import { PostThumb } from '@/features/posts/thumb.tsx';
@@ -11,7 +12,7 @@ const MAX_PICTURES = 15;
 const MAX_LINES = 3;
 
 /** Past days are pictures, days ahead are words: what went out needs a glance, what comes next needs a name. */
-export function MonthGrid({ days, month, byDay, narrow, ...actions }: { days: string[]; month: string; byDay: ByDay; narrow: boolean } & DayActions) {
+export function MonthGrid({ days, month, byDay, narrow, waiting, ...actions }: { days: string[]; month: string; byDay: ByDay; narrow: boolean; waiting: boolean } & DayActions) {
   const dates = useDates();
   const today = dates.today();
   return (
@@ -25,7 +26,7 @@ export function MonthGrid({ days, month, byDay, narrow, ...actions }: { days: st
       </div>
       <div className="grid grid-cols-7 [&>*]:border-t [&>*]:border-l [&>*:nth-child(7n+1)]:border-l-0">
         {days.map((d) => (
-          <Day key={d} day={d} posts={byDay.get(d) ?? []} other={!d.startsWith(month)} today={today} narrow={narrow} {...actions} />
+          <Day key={d} day={d} posts={byDay.get(d) ?? []} other={!d.startsWith(month)} today={today} narrow={narrow} waiting={waiting && d < today} {...actions} />
         ))}
       </div>
     </div>
@@ -45,7 +46,7 @@ function together(posts: TargetDto[]): TargetDto[][] {
   return [...groups.values()];
 }
 
-function Day({ day, posts, other, today, narrow, openDay, plan, move }: { day: string; posts: TargetDto[]; other: boolean; today: string; narrow: boolean } & DayActions) {
+function Day({ day, posts, other, today, narrow, waiting, openDay, plan, move }: { day: string; posts: TargetDto[]; other: boolean; today: string; narrow: boolean; waiting: boolean } & DayActions) {
   const drop = useDrop(
     () => day >= today,
     (dropped) => move(dropped, day),
@@ -87,6 +88,12 @@ function Day({ day, posts, other, today, narrow, openDay, plan, move }: { day: s
         </button>
         {views > 0 && <Views n={views} />}
       </div>
+      {waiting && (
+        <div className="flex gap-1" aria-hidden>
+          <Skeleton className="h-[60px] w-[34px]" />
+          <Skeleton className="h-[60px] w-[34px]" />
+        </div>
+      )}
       {out.length > 0 && (
         <div className={cn('flex flex-wrap gap-1', other && 'opacity-60')}>
           {out.slice(0, MAX_PICTURES).map((t) => (

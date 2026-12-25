@@ -17,11 +17,10 @@ import { PostThumb } from '@/features/posts/thumb.tsx';
 import { PostList } from '@/features/posts/list.tsx';
 import { cn } from '@/lib/cn.ts';
 import { compact, plural, useDates } from '@/lib/format.ts';
-import { useAccounts, useExport, useSystem, useTargets } from '@/lib/queries.ts';
+import { useAccounts, useExport, useSystem, useTargetPages } from '@/lib/queries.ts';
 
 const PAGE = 40;
-/** As many as the server sends at once. */
-const MOST = 1000;
+
 const TABS: Array<{ value: 'all' | StatusGroup; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'scheduled', label: 'Upcoming' },
@@ -39,10 +38,8 @@ export default function Posts() {
   const { data: system } = useSystem();
   const exporting = useExport();
   const [view, setView] = useState<'table' | 'grid'>(() => (localStorage.getItem('scc-posts-view') === 'grid' ? 'grid' : 'table'));
-  const [limit, setLimit] = useState(PAGE);
   const get = (k: string) => params.get(k) ?? '';
   const set = (patch: Record<string, string>) => {
-    setLimit(PAGE);
     setParams(
       (p) => {
         const next = new URLSearchParams(p);
@@ -66,7 +63,7 @@ export default function Posts() {
 
   const tab = get('status') in STATUS_GROUPS ? (get('status') as StatusGroup) : 'all';
   const until = get('to') && DateTime.fromISO(get('to')).plus({ days: 1 }).toISODate();
-  const { data, error, isPlaceholderData, refetch } = useTargets({
+  const { data, error, isPlaceholderData, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useTargetPages({
     search: query,
     platform: get('platform'),
     accountId: get('account') ? [get('account')] : [],
@@ -74,8 +71,7 @@ export default function Posts() {
     sort: tab === 'scheduled' ? 'scheduled_asc' : tab === 'published' ? 'published_desc' : undefined,
     from: get('from') ? (zonedToUtcIso(get('from'), '00:00', dates.timezone) ?? undefined) : undefined,
     to: until ? (zonedToUtcIso(until, '00:00', dates.timezone) ?? undefined) : undefined,
-    limit,
-  });
+  }, PAGE);
   const [more, setMore] = useState(() => ['platform', 'account', 'from', 'to'].some(get));
   const field = useRef<HTMLInputElement>(null);
   const { state, key } = useLocation() as { state: { find?: boolean } | null; key: string };
@@ -181,9 +177,11 @@ export default function Posts() {
           </Card>
         )}
       </div>
-      {data && data.total > data.items.length && limit < MOST && (
+      {hasNextPage && (
         <div className="mt-4 text-center">
-          <Button onClick={() => setLimit((l) => Math.min(MOST, l + PAGE))}>Show more</Button>
+          <Button loading={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+            Show more
+          </Button>
         </div>
       )}
     </>

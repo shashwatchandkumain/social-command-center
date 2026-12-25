@@ -1,34 +1,49 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useRouteError } from 'react-router';
 import { Shell } from './components/shell.tsx';
 import { Button } from './components/ui/button.tsx';
 import { Empty, LoadError } from './components/ui/misc.tsx';
 import { ApiError } from './lib/api.ts';
+import { page } from './lib/page.tsx';
 import { useMe } from './lib/queries.ts';
-import { AuthPage } from './pages/auth.tsx';
-import { AuthCallback, OAuthCallback } from './pages/callbacks.tsx';
 import { SetupScreen } from './pages/setup-screen.tsx';
 
-const loadCalendar = () => import('./pages/calendar.tsx');
-const CalendarPage = lazy(loadCalendar);
-// The page people open the site on should not wait for the sign-in check before it starts loading.
-if (window.location.pathname === '/') void loadCalendar().catch(() => undefined);
-const Posts = lazy(() => import('./pages/posts.tsx'));
-const Compose = lazy(() => import('./pages/compose.tsx'));
-const Bulk = lazy(() => import('./pages/bulk.tsx'));
-const Queue = lazy(() => import('./pages/queue.tsx'));
-const Drafts = lazy(() => import('./pages/drafts.tsx'));
-const Media = lazy(() => import('./pages/media.tsx'));
-const Analytics = lazy(() => import('./pages/analytics.tsx'));
-const Accounts = lazy(() => import('./pages/accounts.tsx'));
-const Channel = lazy(() => import('./pages/channel.tsx'));
-const Privacy = lazy(() => import('./pages/privacy.tsx'));
-const SettingsPage = lazy(() => import('./pages/settings.tsx'));
+const AuthPage = lazy(() => import('./pages/auth.tsx').then((m) => ({ default: m.AuthPage })));
+const AuthCallback = lazy(() => import('./pages/callbacks.tsx').then((m) => ({ default: m.AuthCallback })));
+const OAuthCallback = lazy(() => import('./pages/callbacks.tsx').then((m) => ({ default: m.OAuthCallback })));
+const CalendarPage = page(() => import('./pages/calendar.tsx'));
+const Posts = page(() => import('./pages/posts.tsx'));
+const Compose = page(() => import('./pages/compose.tsx'));
+const Bulk = page(() => import('./pages/bulk.tsx'));
+const Queue = page(() => import('./pages/queue.tsx'));
+const Drafts = page(() => import('./pages/drafts.tsx'));
+const Media = page(() => import('./pages/media.tsx'));
+const Analytics = page(() => import('./pages/analytics.tsx'));
+const Accounts = page(() => import('./pages/accounts.tsx'));
+const Channel = page(() => import('./pages/channel.tsx'));
+const Privacy = page(() => import('./pages/privacy.tsx'));
+const SettingsPage = page(() => import('./pages/settings.tsx'));
+
+/** Fetches the code of the page being opened before the first drawing. If that takes long, the loading sign shows after all. */
+export function firstPage(path = window.location.pathname): Promise<unknown> {
+  const load = path === '/' ? CalendarPage.load : path === '/posts' ? Posts.load : path === '/analytics' ? Analytics.load : path.startsWith('/channels/') ? Channel.load : null;
+  return Promise.race([load?.().catch(() => undefined), new Promise((done) => setTimeout(done, load ? 1_500 : 0))]);
+}
+
+/** Once the first page is up, the ones in the menu are fetched too, so that opening them does not wait. */
+function useLoadAhead(ready: boolean) {
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => [CalendarPage.load, Posts.load, Analytics.load, Channel.load].forEach((load) => void load().catch(() => undefined)), 2_000);
+    return () => clearTimeout(timer);
+  }, [ready]);
+}
 
 /** Every page behind this needs a session. The server checks again on every request. */
 function Protected() {
   const { data, error, refetch } = useMe();
   const location = useLocation();
+  useLoadAhead(Boolean(data));
   if (error instanceof ApiError && error.code === 'setup_required') return <SetupScreen details={error.details} retry={() => void refetch()} />;
   if (error instanceof ApiError && error.status === 401) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   if (data) return <Shell me={data} />;

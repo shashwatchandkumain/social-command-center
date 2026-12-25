@@ -17,9 +17,11 @@ import {
   type UserSettings,
   DEFAULT_TIMEZONE,
 } from '@scc/shared';
-import { keepPreviousData, QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { toast } from 'sonner';
 import { api, ApiError, download, messageOf, toQuery } from './api.ts';
+import { expect, type Expected } from './optimistic.ts';
 import { useUi } from './ui-state.ts';
 
 export const queryClient = new QueryClient({
@@ -90,6 +92,21 @@ export const useTargets = (filters: TargetFilters, enabled = true) =>
     refetchInterval: (q) => pace(q.state.data?.items),
     enabled,
   });
+/** One long list, fetched a page at a time as the user asks for more. */
+export function useTargetPages(filters: Omit<TargetFilters, 'limit' | 'offset'>, size: number) {
+  const q = useInfiniteQuery({
+    queryKey: ['targets', 'pages', size, filters],
+    queryFn: ({ signal, pageParam }) => api.get<Page<TargetDto>>(`/targets${toQuery({ ...filters, limit: size, offset: pageParam })}`, signal),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => (last.items.length === size && pages.length * size < last.total ? pages.length * size : undefined),
+    placeholderData: keepPreviousData,
+    refetchInterval: (query) => pace(query.state.data?.pages.flatMap((p) => p.items)),
+  });
+  const { data } = q;
+  // A post that appears while someone reads moves the others along, so the same one can come twice.
+  const list = useMemo(() => data && { items: [...new Map(data.pages.flatMap((p) => p.items).map((t) => [t.id, t])).values()], total: data.pages.at(-1)!.total }, [data]);
+  return { ...q, data: list };
+}
 export const useTarget = (id: string | null) =>
   useQuery({
     queryKey: ['target', id],
@@ -149,16 +166,23 @@ const SCHEDULE_KEYS = ['targets', 'target', 'logs', 'post', 'drafts', 'overview'
 export const refreshSchedule = () =>
   Promise.all(SCHEDULE_KEYS.map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
 
-/** A mutation that shows its error, and refreshes the schedule when it is done. */
-export function useAction<V, R>(fn: (v: V) => Promise<R>, options: { success?: string | ((r: R, v: V) => string | null); onSuccess?: (r: R, v: V) => void } = {}) {
+/**
+ * A mutation that shows its error, and refreshes the schedule when it is done.
+ * With `expected` the result is on screen at once, and is taken back if the server refuses.
+ */
+export function useAction<V, R>(fn: (v: V) => Promise<R>, options: { expected?: (v: V) => Expected; success?: string | ((r: R, v: V) => string | null); onSuccess?: (r: R, v: V) => void } = {}) {
   return useMutation({
     mutationFn: fn,
+    onMutate: async (v) => ({ undo: options.expected && (await expect(queryClient, options.expected(v))) }),
     onSuccess: (r, v) => {
       const text = typeof options.success === 'function' ? options.success(r, v) : options.success;
       if (text) toast.success(text);
       options.onSuccess?.(r, v);
     },
-    onError: (err) => toast.error(messageOf(err)),
+    onError: (err, _, context) => {
+      context?.undo?.();
+      toast.error(messageOf(err));
+    },
     onSettled: () => refreshSchedule(),
   });
 }
@@ -175,7 +199,6 @@ export function useSaveSettings() {
   });
 }
 
-/** Changes the look at once and remembers it on the server, so it is still there after a reload and on other devices. */
 /** Everything about the accounts and posts, as one Excel file. */
 export function useExport() {
   return useMutation({
@@ -186,6 +209,7 @@ export function useExport() {
   });
 }
 
+/** Changes the look at once and remembers it on the server, so it is still there after a reload and on other devices. */
 export function useChangeTheme(): (theme: UserSettings['theme']) => void {
   const save = useSaveSettings();
   const setTheme = useUi((s) => s.setTheme);

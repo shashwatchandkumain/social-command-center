@@ -12,7 +12,7 @@ import { Segmented } from '@/components/ui/fields.tsx';
 import { Card, CardHeader, Empty, LoadError, Skeleton, SkeletonRows } from '@/components/ui/misc.tsx';
 import { PostList } from '@/features/posts/list.tsx';
 import { cn } from '@/lib/cn.ts';
-import { useAnalytics, useResults, useTargets } from '@/lib/queries.ts';
+import { useAnalytics, useResults, useTargetPages } from '@/lib/queries.ts';
 import { StatRow } from './parts.tsx';
 import { METRIC_LABEL } from './stats.ts';
 import { add, summaryStats } from './summary.tsx';
@@ -25,9 +25,8 @@ type Sort = 'published_desc' | 'views_desc' | 'likes_desc' | 'followers_desc';
 export function Videos({ accounts, account }: { accounts: AccountDto[]; account: AccountDto | undefined }) {
   const [days, setDays] = useState<'7' | '28'>('28');
   const [sort, setSort] = useState<Sort>('published_desc');
-  const [limit, setLimit] = useState(12);
   const results = useResults(Number(days));
-  const { data, error, refetch, isPlaceholderData } = useTargets({ status: ['published'], accountId: account ? [account.id] : [], sort, limit });
+  const { data, error, refetch, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage } = useTargetPages({ status: ['published'], accountId: account ? [account.id] : [], sort }, 20);
   const usual = new Map(results.data?.accounts.map((a) => [a.accountId, a.usualViews]));
   const connected = accounts.some((a) => a.status !== 'disconnected');
 
@@ -63,9 +62,9 @@ export function Videos({ accounts, account }: { accounts: AccountDto[]; account:
         ) : data.items.length ? (
           <>
             <PostList items={data.items} sorted={sort === 'published_desc' ? undefined : (sort.replace('_desc', '') as MetricKey)} usual={usual} className={cn('pb-1.5 transition-opacity', isPlaceholderData && 'opacity-60')} />
-            {data.total > data.items.length && limit < 1000 && (
+            {hasNextPage && (
               <div className="p-3 pb-5 text-center">
-                <Button size="sm" onClick={() => setLimit((l) => Math.min(1000, l + 24))}>
+                <Button size="sm" loading={isFetchingNextPage} onClick={() => void fetchNextPage()}>
                   Show more
                 </Button>
               </div>

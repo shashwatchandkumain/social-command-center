@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AccountDto, MediaDto } from '@scc/shared';
+import type { AccountDto, MediaDto, SystemStatusDto } from '@scc/shared';
 import { databaseProblem } from '../src/boot.ts';
 import { loadConfig } from '../src/config.ts';
+import { Speed } from '../src/lib/speed.ts';
 import { createSetupServer } from '../src/server.ts';
 import { APP_URL, at, Client, connect, createHarness, HOUR, igTarget, jpeg, makePost, uploadFile, uploadVideo, ytTarget, type Harness } from './harness.ts';
 import type { AddressInfo } from 'node:net';
@@ -116,6 +117,22 @@ describe('requests', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(res.headers.get('access-control-allow-origin')).toBeNull();
   });
+  it('gives every answer its own number for the log, and measures how fast 95 of 100 are', async () => {
+    const ids = [];
+    for (let i = 0; i < 25; i++) ids.push((await fetch(`${h.baseUrl}/api/public`)).headers.get('x-request-id'));
+    expect(new Set(ids).size).toBe(25);
+    const { speed } = await h.alice.get<SystemStatusDto>('/system');
+    expect(speed!.answers).toBeGreaterThanOrEqual(25);
+
+    const s = new Speed();
+    for (let ms = 1; ms <= 19; ms++) s.add(ms);
+    expect(s.p95()).toBeNull();
+    for (let ms = 20; ms <= 100; ms++) s.add(ms);
+    expect(s.p95()).toEqual({ p95Ms: 95, answers: 100 });
+    for (let i = 0; i < 1000; i++) s.add(7);
+    expect(s.p95()).toEqual({ p95Ms: 7, answers: 1000 });
+  });
+
   it('answers bad input clearly and hides internal errors', async () => {
     const headers = { cookie: `scc_access=${h.alice.userId}|${h.alice.email}`, origin: APP_URL, 'content-type': 'application/json' };
     expect((await raw('/api/posts', { method: 'POST', headers, body: '{oops' })).status).toBe(400);

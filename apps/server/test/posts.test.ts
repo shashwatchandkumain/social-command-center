@@ -33,6 +33,18 @@ describe('writing posts', () => {
     for (const t of done.targets) expect(await jobs(t.id)).toHaveLength(1);
   });
 
+  it('lists drafts complete with their file, cover and accounts, the latest first, and only to their owner', async () => {
+    const cover = await uploadFile(h, h.alice, jpeg(), { fileName: 'cover.jpg', mimeType: 'image/jpeg' });
+    const older = await h.alice.post<PostDto>('/posts', { action: 'draft', title: 'Older', mediaAssetId: video.id, targets: [ytTarget(yt.id, { title: 'Older', coverAssetId: cover.id })] });
+    const newer = await h.alice.post<PostDto>('/posts', { action: 'draft', title: 'Newer', targets: [] });
+    const [first, second] = await h.alice.get<PostDto[]>('/posts/drafts');
+    expect(first).toEqual(await h.alice.get(`/posts/${newer.id}`));
+    expect(second).toMatchObject({ id: older.id, media: { id: video.id }, targets: [{ accountId: yt.id, cover: { id: cover.id } }] });
+    await h.bob.get('/me');
+    expect(await h.bob.get('/posts/drafts')).toEqual([]);
+    for (const d of [older, newer]) await h.alice.del(`/posts/${d.id}`);
+  });
+
   it('creates one post for a repeated or simultaneous submit', async () => {
     const body = { action: 'schedule', clientToken: crypto.randomUUID(), mediaAssetId: video.id, targets: [ytTarget(yt.id, { title: 'Double click', scheduledAt: at(h, 30 * HOUR) })] };
     const made = await Promise.all([1, 2, 3, 4].map(() => h.alice.post<PostDto>('/posts', body)));
@@ -142,6 +154,11 @@ describe('managing the schedule', () => {
     expect(range.items.map((t) => t.caption)).toEqual(['Q2', 'Q0', 'Q1']);
     expect((await q('search=100%25')).total).toBe(0); // Wildcards are treated as text.
     expect((await q('limit=1')).items).toHaveLength(1);
+    // Page after page gives every post exactly once, also when many have the same time.
+    const all = (await q('limit=1000')).items.map((t) => t.id);
+    const pages = [];
+    for (let offset = 0; offset < all.length; offset += 3) pages.push(...(await q(`limit=3&offset=${offset}`)).items.map((t) => t.id));
+    expect(pages).toEqual(all);
     await expect(q('status=nonsense')).rejects.toMatchObject({ code: 'invalid_input' });
   });
 });

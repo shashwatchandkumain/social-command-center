@@ -39,6 +39,7 @@ export const useReopen = () => useAction((t: TargetDto) => api.post<TargetDto>(`
 export function useMarkPosted() {
   const reopen = useReopen();
   return useAction(({ target, ...body }: { target: TargetDto } & MarkPosted) => api.post<TargetDto>(`/targets/${target.id}/mark-posted`, body), {
+    expected: ({ target: t }) => ({ id: t.id, change: { status: 'published', publishedVia: 'manual', awaitingManualPost: false, publishedAt: t.publishedAt ?? (t.scheduledAt && Date.parse(t.scheduledAt) < Date.now() ? t.scheduledAt : new Date().toISOString()) } }),
     onSuccess: (_, { target }) => void toast.success('Marked as posted.', target.publishMethod === 'manual' && target.status === 'scheduled' ? { action: { label: 'Undo', onClick: () => reopen.mutate(target) } } : {}),
   });
 }
@@ -52,6 +53,7 @@ export function useDuplicate() {
 export const useReschedule = () => {
   const dates = useDates();
   return useAction(({ id, at }: { id: string; at: string }) => api.post<TargetDto>(`/targets/${id}/reschedule`, { scheduledAt: at }), {
+    expected: ({ id, at }) => ({ id, change: { scheduledAt: at, awaitingManualPost: false } }),
     success: (t) => (t.status === 'draft' ? `Draft moved to ${dates.full(t.scheduledAt!)}.` : `Set for ${dates.full(t.scheduledAt!)}.`),
   });
 };
@@ -165,6 +167,7 @@ export function PostDialogs() {
   const view = useOpenPost();
   const cancel = useAction((t: TargetDto) => api.post<{ note: string | null }>(`/targets/${t.id}/cancel`), { success: (r) => r.note ?? 'Post cancelled.' });
   const remove = useAction((t: TargetDto) => api.del<{ note: string | null }>(`/targets/${t.id}`), {
+    expected: (t) => ({ id: t.id, change: null }),
     success: (r) => r.note ?? 'Post deleted.',
     onSuccess: (_, t) => {
       view(null);
@@ -215,7 +218,8 @@ export function PostDialogs() {
         }
         action="Delete"
         danger
-        onConfirm={() => remove.mutateAsync(target)}
+        // It is off the list right away. If the server refuses, it comes back with the reason.
+        onConfirm={() => remove.mutate(target)}
       />
     </>
   );

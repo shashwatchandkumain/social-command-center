@@ -88,9 +88,15 @@ async function mediaById(sql: Db, userId: string, id: string): Promise<MediaRow>
 }
 
 export async function getMedia(app: App, userId: string, id: string): Promise<MediaDto> {
-  const [row] = await app.sql`select ${columns(app.sql)}, u.* from scc.media_assets m ${usage(app.sql)} where m.user_id = ${userId} and m.id = ${id}`;
-  if (!row) throw notFound('File');
-  return toMediaDto(app, row as unknown as MediaRow);
+  const file = (await getMediaByIds(app, userId, [id])).get(id);
+  if (!file) throw notFound('File');
+  return file;
+}
+
+export async function getMediaByIds(app: App, userId: string, ids: string[]): Promise<Map<string, MediaDto>> {
+  if (!ids.length) return new Map();
+  const rows = await app.sql`select ${columns(app.sql)}, u.* from scc.media_assets m ${usage(app.sql)} where m.user_id = ${userId} and m.id = any(${ids}::uuid[])`;
+  return new Map(await Promise.all(rows.map(async (r): Promise<[string, MediaDto]> => [r.id, await toMediaDto(app, r as unknown as MediaRow)])));
 }
 
 export async function listMedia(app: App, userId: string, q: MediaQuery): Promise<Page<MediaDto>> {

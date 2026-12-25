@@ -23,7 +23,7 @@ import { CONTAINER_LIFETIME } from '../platforms/instagram.ts';
 import { PublishError } from '../platforms/types.ts';
 import { writeLog } from './activity.ts';
 import { absorbImported, importPosts, restorePlan } from './imports.ts';
-import { findMedia, getMedia, type MediaRow } from './media.ts';
+import { findMedia, getMediaByIds, type MediaRow } from './media.ts';
 import { isHeld, lockTarget, selectTargets, targetColumns, type TargetRow } from './targets.ts';
 import { tokenSource } from './tokens.ts';
 import { getSettings } from './users.ts';
@@ -213,20 +213,38 @@ export async function bulkSchedule(app: App, userId: string, input: BulkInput): 
 }
 
 export async function getPost(app: App, userId: string, id: string): Promise<PostDto> {
-  const [[post], targets] = await Promise.all([
-    app.sql`select id, title, source, media_asset_id, created_at, updated_at from scc.posts where id = ${id} and user_id = ${userId}`,
-    selectTargets(app, app.sql`t.post_id = ${id} and t.user_id = ${userId}`, app.sql`order by a.platform desc, a.slot`),
-  ]);
+  const [post] = await getPosts(app, userId, [id]);
   if (!post) throw notFound('Post');
-  return {
-    id: post.id,
-    title: post.title,
-    source: post.source,
-    media: post.mediaAssetId ? await getMedia(app, userId, post.mediaAssetId) : null,
-    targets: await Promise.all(targets.map(async (t) => ({ ...t, cover: t.coverAssetId ? await getMedia(app, userId, t.coverAssetId) : null }))),
-    createdAt: post.createdAt.toISOString(),
-    updatedAt: post.updatedAt.toISOString(),
-  };
+  return post;
+}
+
+/** Any number of posts, in the order asked for, with the same three queries. */
+async function getPosts(app: App, userId: string, ids: string[]): Promise<PostDto[]> {
+  if (!ids.length) return [];
+  const [posts, targets] = await Promise.all([
+    app.sql`select id, title, source, media_asset_id, created_at, updated_at from scc.posts where id = any(${ids}::uuid[]) and user_id = ${userId} order by array_position(${ids}::uuid[], id)`,
+    selectTargets(app, app.sql`t.post_id = any(${ids}::uuid[]) and t.user_id = ${userId}`, app.sql`order by a.platform desc, a.slot`),
+  ]);
+  const files = await getMediaByIds(app, userId, [...posts.map((p) => p.mediaAssetId as string | null), ...targets.map((t) => t.coverAssetId)].filter((v) => v !== null));
+  const file = (id: string | null) => (id && files.get(id)) || null;
+  return posts.map((p) => ({
+    id: p.id,
+    title: p.title,
+    source: p.source,
+    media: file(p.mediaAssetId),
+    targets: targets.filter((t) => t.postId === p.id).map((t) => ({ ...t, cover: file(t.coverAssetId) })),
+    createdAt: p.createdAt.toISOString(),
+    updatedAt: p.updatedAt.toISOString(),
+  }));
+}
+
+/** Drafts are listed as posts, because a draft may not have an account yet. */
+export async function listDrafts(app: App, userId: string): Promise<PostDto[]> {
+  const rows = await app.sql`
+    select p.id from scc.posts p where p.user_id = ${userId} and p.source = 'app'
+      and not exists (select 1 from scc.post_targets t where t.post_id = p.id and t.status <> 'draft')
+    order by p.updated_at desc limit 100`;
+  return getPosts(app, userId, rows.map((r) => r.id as string));
 }
 
 /** Copies content and accounts into a fresh draft. Schedules, results and links are not copied. */
