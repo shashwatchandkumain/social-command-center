@@ -23,6 +23,7 @@ import { CONTAINER_LIFETIME } from '../platforms/instagram.ts';
 import { PublishError } from '../platforms/types.ts';
 import { writeLog } from './activity.ts';
 import { absorbImported, importPosts, restorePlan } from './imports.ts';
+import { planVideo } from './ideas.ts';
 import { findMedia, getMediaByIds, type MediaRow } from './media.ts';
 import { isHeld, lockTarget, selectTargets, targetColumns, type TargetRow } from './targets.ts';
 import { tokenSource } from './tokens.ts';
@@ -150,6 +151,9 @@ async function writePost(app: App, sql: Db, userId: string, input: PostInput, po
     throw invalid('content_invalid', problems[0]!.issues[0]!.message, { targets: problems });
   if (!drafting && file && file.status !== 'ready') throw invalid('media_not_ready', 'The file is still uploading. Wait for it to finish.');
 
+  if (input.videoId) await planVideo(sql, userId, postId, input.videoId, ids);
+  else if (input.videoId === null) await sql`update scc.posts set idea_id = null where id = ${postId}`;
+
   const saved = postId;
   await Promise.all(
     accepted.map(async ({ t, scheduledAt }) => {
@@ -222,7 +226,7 @@ export async function getPost(app: App, userId: string, id: string): Promise<Pos
 async function getPosts(app: App, userId: string, ids: string[]): Promise<PostDto[]> {
   if (!ids.length) return [];
   const [posts, targets] = await Promise.all([
-    app.sql`select id, title, source, media_asset_id, created_at, updated_at from scc.posts where id = any(${ids}::uuid[]) and user_id = ${userId} order by array_position(${ids}::uuid[], id)`,
+    app.sql`select id, title, source, idea_id, media_asset_id, created_at, updated_at from scc.posts where id = any(${ids}::uuid[]) and user_id = ${userId} order by array_position(${ids}::uuid[], id)`,
     selectTargets(app, app.sql`t.post_id = any(${ids}::uuid[]) and t.user_id = ${userId}`, app.sql`order by a.platform desc, a.slot`),
   ]);
   const files = await getMediaByIds(app, userId, [...posts.map((p) => p.mediaAssetId as string | null), ...targets.map((t) => t.coverAssetId)].filter((v) => v !== null));
@@ -231,6 +235,7 @@ async function getPosts(app: App, userId: string, ids: string[]): Promise<PostDt
     id: p.id,
     title: p.title,
     source: p.source,
+    videoId: p.ideaId,
     media: file(p.mediaAssetId),
     targets: targets.filter((t) => t.postId === p.id).map((t) => ({ ...t, cover: file(t.coverAssetId) })),
     createdAt: p.createdAt.toISOString(),
@@ -251,8 +256,8 @@ export async function listDrafts(app: App, userId: string): Promise<PostDto[]> {
 export async function duplicatePost(app: App, userId: string, postId: string): Promise<PostDto> {
   const id = await app.sql.begin(async (sql) => {
     const [copy] = await sql`
-      insert into scc.posts (user_id, title, media_asset_id)
-      select user_id, title, media_asset_id from scc.posts where id = ${postId} and user_id = ${userId} returning id`;
+      insert into scc.posts (user_id, title, media_asset_id, idea_id)
+      select user_id, title, media_asset_id, idea_id from scc.posts where id = ${postId} and user_id = ${userId} returning id`;
     if (!copy) throw notFound('Post');
     await sql`
       insert into scc.post_targets (post_id, user_id, account_id, platform, title, caption, metadata, cover_asset_id, publish_method)

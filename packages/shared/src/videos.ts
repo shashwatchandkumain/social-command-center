@@ -11,6 +11,10 @@ export const videoInputSchema = z.object({
   channel: text(80).optional(),
   stage: z.enum(IDEA_STAGES).optional(),
   version: text(40).optional(),
+  /** What the video is about, such as a game or horror. */
+  category: text(40).optional(),
+  /** What is done and what is left, while it is being made. */
+  progress: text(200).optional(),
   seconds: z.number().min(0).max(86_400).optional(),
   youtubeTitle: text(200).optional(),
   otherTitles: z.array(text(200).min(1)).max(6).optional(),
@@ -24,13 +28,18 @@ export const videoInputSchema = z.object({
   uploaded: z.array(z.enum(['youtube', 'instagram'])).max(2).optional(),
 });
 export type VideoInput = z.infer<typeof videoInputSchema>;
+/** What can be filled in by hand. An empty text takes the old one away. */
+export const videoTextsSchema = videoInputSchema.pick({ category: true, progress: true, youtubeTitle: true, description: true, tags: true, caption: true, script: true });
+export type VideoTexts = z.infer<typeof videoTextsSchema>;
 export const MOST_VIDEOS = 300;
 export const videoImportSchema = z.object({ videos: z.array(videoInputSchema).min(1).max(MOST_VIDEOS) });
 
+/** Where a video without a series is listed. */
+export const NO_SERIES = 'Single videos';
 export const plainName = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
 /** What makes two entries the same video: the part of a series, or the name where there are no parts. */
 export const videoKey = (v: { series?: string; part?: number | null; name: string }) =>
-  v.series && v.part ? `${plainName(v.series)}#${v.part}` : `${plainName(v.series ?? '')}|${plainName(v.name)}`;
+  v.series && v.part ? `${plainName(v.series)}#${v.part}` : `${plainName(v.series || NO_SERIES)}|${plainName(v.name)}`;
 
 /** Finds the videos in an answer that may have words around it, a missing end or line breaks where JSON allows none. */
 export function parseVideos(answer: string): { videos: VideoInput[]; unread: number; cut: boolean } {

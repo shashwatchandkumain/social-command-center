@@ -1,14 +1,16 @@
 import type { AccountDto, IdeaDto, UploadState } from '@scc/shared';
-import { CalendarPlus, Copy, Pencil } from 'lucide-react';
+import { CalendarPlus, Pencil } from 'lucide-react';
 import { AccountAvatar } from '@/components/platform.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { Segmented } from '@/components/ui/fields.tsx';
 import { Dialog } from '@/components/ui/overlays.tsx';
 import { usePlan } from '@/features/plan/open.tsx';
-import { copyText } from '@/features/posts/actions.tsx';
 import { useOpenPost } from '@/features/posts/sheet-link.ts';
 import { duration, useDates } from '@/lib/format.ts';
+import { CopyTexts } from './copy-texts.tsx';
 import { useSaveIdea } from './data.ts';
+import { leftOn, meantFor } from './lists.ts';
+import { textsFor, type Text } from './texts.ts';
 import { STAGE_NAME } from './videos.tsx';
 
 const STATES: Array<{ value: UploadState; label: string }> = [
@@ -24,18 +26,10 @@ export function VideoDialog({ video: v, accounts, onClose, onEdit }: { video: Id
   const openPost = useOpenPost();
   const dates = useDates();
   const d = v.details;
-  const left = v.uploads.filter((u) => u.state === 'todo' && u.post === null).map((u) => u.accountId);
+  const left = leftOn(v, accounts.map((a) => a.id));
   const facts = [v.part ? `${v.series}, part ${v.part}` : v.series, STAGE_NAME[v.stage], d.seconds && duration(d.seconds), d.version].filter(Boolean).join(' · ');
-  const texts: Array<[string, string | undefined]> = [
-    ['YouTube title', d.youtubeTitle],
-    ['Backup title', d.otherTitles?.join('\n')],
-    ['YouTube description', d.description],
-    ['YouTube tags', d.tags],
-    ['Pinned comment', d.comment],
-    ['Instagram caption', d.caption],
-    ['Script', d.script],
-    ['Notes', v.notes],
-  ];
+  const meant = meantFor(v).map((u) => accounts.find((a) => a.id === u.accountId)?.platform);
+  const texts = [...(['youtube', 'instagram'] as const).flatMap((p) => (meant.includes(p) || !meant.length ? textsFor({ ...v, notes: '' }, p) : [])).filter(([label, text]) => label !== 'Title' || text !== v.title || d.youtubeTitle), ...(d.script ? [['Script', d.script] as Text] : []), ...(v.notes ? [['Notes', v.notes] as Text] : [])];
   return (
     <Dialog
       open
@@ -60,7 +54,7 @@ export function VideoDialog({ video: v, accounts, onClose, onEdit }: { video: Id
               variant="primary"
               onClick={() => {
                 onClose();
-                plan({ title: d.youtubeTitle ?? v.title, accounts: left });
+                plan({ videoId: v.id, accounts: v.series || v.channel ? left : [] });
               }}
             >
               <CalendarPlus /> Plan
@@ -84,26 +78,13 @@ export function VideoDialog({ video: v, accounts, onClose, onEdit }: { video: Id
                   </button>
                 )}
               </span>
-              <Segmented size="sm" label={`State on ${a.label}`} value={u.state} onChange={(state) => save.mark({ ids: [v.id], accountId: a.id, state })} options={STATES} className="max-sm:flex max-sm:w-full" />
+              <Segmented size="sm" label={`State on ${a.label}`} value={u.state} onChange={(state) => save.say([v], [a], state)} options={STATES} className="max-sm:flex max-sm:w-full" />
             </li>
           );
         })}
       </ul>
-      <div className="mt-5 space-y-5">
-        {texts.map(
-          ([label, text]) =>
-            text && (
-              <section key={label} aria-label={label}>
-                <header className="mb-1.5 flex items-center justify-between">
-                  <h3 className="text-[13px] font-medium">{label}</h3>
-                  <Button size="xs" variant="ghost" aria-label={`Copy ${label}`} onClick={() => void copyText(text, label)}>
-                    <Copy /> Copy
-                  </Button>
-                </header>
-                <p className="max-h-44 overflow-y-auto rounded-lg bg-fill px-3 py-2.5 text-[13px] leading-relaxed break-words whitespace-pre-line text-muted">{text}</p>
-              </section>
-            ),
-        )}
+      <div className="mt-5">
+        {texts.length ? <CopyTexts texts={texts} /> : <p className="text-[13px] text-muted">No title, description or caption saved yet. Add them with Edit.</p>}
       </div>
     </Dialog>
   );

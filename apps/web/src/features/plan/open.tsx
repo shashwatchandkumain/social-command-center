@@ -12,8 +12,8 @@ export interface PlanRequest extends Partial<Moment> {
   accounts?: string[];
   title?: string;
   notes?: string;
-  /** The idea this plan comes from. It leaves the list once it is planned. */
-  ideaId?: string;
+  /** The video or idea from the list this plan is for. */
+  videoId?: string;
 }
 interface PlanState {
   request: PlanRequest | null;

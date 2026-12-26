@@ -9,11 +9,14 @@ import {
 } from '@scc/shared';
 import { CalendarClock, CalendarCheck2, ChartColumn, ChevronRight, CircleCheck, Copy, ExternalLink, Link2, Pencil, RotateCcw, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AccountAvatar, handleOf } from '@/components/platform.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { LoadError, Notice, Skeleton } from '@/components/ui/misc.tsx';
 import { Sheet, SheetClose } from '@/components/ui/overlays.tsx';
+import { CopyTexts } from '@/features/ideas/copy-texts.tsx';
+import { useIdeas } from '@/features/ideas/data.ts';
+import { textsFor } from '@/features/ideas/texts.ts';
 import { useEditPost } from '@/features/plan/open.tsx';
 import { PostResults } from '@/features/results/post-results.tsx';
 import { cn } from '@/lib/cn.ts';
@@ -47,6 +50,8 @@ export function PostSheet() {
   );
 }
 
+const UPLOAD_PAGE = { youtube: 'https://www.youtube.com/upload', instagram: 'https://www.instagram.com/' };
+
 function Details({ target: t }: { target: TargetDto }) {
   const dates = useDates();
   const navigate = useNavigate();
@@ -59,6 +64,12 @@ function Details({ target: t }: { target: TargetDto }) {
   const { data: post } = usePost(t.postId);
   const platform = PLATFORM_NAME[t.platform];
   const studio = studioUrl(t);
+  const { data: ideas } = useIdeas();
+  const video = ideas?.find((v) => v.id === t.videoId) ?? ideas?.find((v) => v.uploads.some((u) => u.post?.id === t.id));
+  const byHand = t.publishMethod === 'manual' && t.source === 'app' && !t.platformPostId && t.status !== 'published';
+  // Once it is out, only what comes after the upload is still of use.
+  const texts = video && (byHand || t.status === 'published') ? textsFor(video, t.platform).filter(([label]) => byHand || label === 'Pinned comment') : byHand ? textsFor({ title: t.title, notes: t.caption, details: {} }, t.platform) : [];
+  const missing = byHand && video ? (t.platform === 'youtube' ? [!video.details.description && 'description', !video.details.tags && 'tags'] : [!video.details.caption && 'caption']).filter(Boolean) : [];
   const siblings = post?.targets.filter((s) => s.id !== t.id) ?? [];
   const waiting = t.scheduledAt && ['scheduled', 'processing', 'uploading'].includes(t.status) ? Date.parse(t.scheduledAt) - now : null;
   // A long video is sideways. A short one on YouTube is a Short, whose sideways preview has bars left and right.
@@ -190,18 +201,44 @@ function Details({ target: t }: { target: TargetDto }) {
             )
           )}
 
-          <Section
-            title={t.publishMethod === 'manual' && t.source === 'app' && !t.platformPostId ? 'Caption or notes' : t.platform === 'youtube' ? 'Description' : 'Caption'}
-            aside={
-              t.caption && (
-                <Button variant="ghost" size="xs" onClick={() => void copyText(t.caption, 'Caption')}>
-                  <Copy /> Copy
-                </Button>
-              )
-            }
-          >
-            <p className="text-[13px] leading-relaxed break-words whitespace-pre-wrap text-muted">{t.caption || 'Nothing written.'}</p>
-          </Section>
+          {texts.length > 0 && (
+            <Section
+              title={byHand ? `Copy to ${platform}` : 'Still to do'}
+              aside={
+                byHand && (
+                  <Button asChild size="xs" variant="ghost">
+                    <a href={UPLOAD_PAGE[t.platform]} target="_blank" rel="noreferrer">
+                      Open {platform} <ExternalLink />
+                    </a>
+                  </Button>
+                )
+              }
+            >
+              <CopyTexts texts={texts} />
+              {missing.length > 0 && (
+                <p className="mt-3 text-xs text-faint">
+                  No {missing.join(' or ')} saved for this video.{' '}
+                  <Link to={`/ideas?video=${video!.id}`} className="underline underline-offset-2 hover:text-text">
+                    Add it in Ideas
+                  </Link>
+                </p>
+              )}
+            </Section>
+          )}
+          {!byHand && (
+            <Section
+              title={t.platform === 'youtube' ? 'Description' : 'Caption'}
+              aside={
+                t.caption && (
+                  <Button variant="ghost" size="xs" onClick={() => void copyText(t.caption, 'Caption')}>
+                    <Copy /> Copy
+                  </Button>
+                )
+              }
+            >
+              <p className="text-[13px] leading-relaxed break-words whitespace-pre-wrap text-muted">{t.caption || 'Nothing written.'}</p>
+            </Section>
+          )}
           <Facts target={t} />
 
           {siblings.length > 0 && (

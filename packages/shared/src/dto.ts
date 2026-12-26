@@ -98,6 +98,8 @@ export interface TargetDto {
   accountSlot: number;
   accountStatus: AccountStatus;
   source: 'app' | 'imported';
+  /** The video from Ideas this post is about. */
+  videoId: string | null;
   title: string;
   caption: string;
   metadata: YoutubeMetadata | InstagramMetadata;
@@ -142,6 +144,8 @@ export interface PostDto {
   id: string;
   title: string;
   source: 'app' | 'imported';
+  /** The video from Ideas this post is about. */
+  videoId: string | null;
   media: MediaDto | null;
   targets: Array<TargetDto & { cover: MediaDto | null }>;
   createdAt: string;
@@ -298,7 +302,7 @@ export interface IdeaDto {
   title: string;
   notes: string;
   stage: IdeaStage;
-  /** Empty for a loose idea. A video always belongs to a series, even if it is the only one in it. */
+  /** Empty for one that was added by hand and stands alone. */
   series: string;
   part: number | null;
   channel: string;
@@ -307,14 +311,14 @@ export interface IdeaDto {
   uploads: Array<{
     accountId: string;
     state: UploadState;
-    /** The post on the calendar that was recognised as this video. */
+    /** The post on the calendar that was planned for this video, or recognised as it. */
     post: { id: string; at: string; kind: 'published' | 'scheduled' | 'planned' } | null;
   }>;
   createdAt: string;
   updatedAt: string;
 }
 /** The texts that go with an upload. */
-export type VideoDetails = Pick<VideoInput, 'version' | 'seconds' | 'youtubeTitle' | 'otherTitles' | 'description' | 'tags' | 'comment' | 'caption' | 'script'>;
+export type VideoDetails = Pick<VideoInput, 'version' | 'category' | 'progress' | 'seconds' | 'youtubeTitle' | 'otherTitles' | 'description' | 'tags' | 'comment' | 'caption' | 'script'>;
 export interface ImportedDto {
   added: number;
   changed: number;

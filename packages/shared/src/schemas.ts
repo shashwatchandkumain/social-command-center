@@ -13,6 +13,7 @@ import {
   YOUTUBE_CATEGORIES,
 } from './constants.ts';
 import { isValidTimezone } from './time.ts';
+import { videoTextsSchema } from './videos.ts';
 
 export const uuid = z.guid();
 export const isoInstant = z.iso.datetime({ offset: true });
@@ -63,6 +64,8 @@ export const postInputSchema = z.object({
   clientToken: uuid.optional(),
   title: shortText(300).default(''),
   mediaAssetId: uuid.nullable().default(null),
+  /** The video from Ideas this post is about. Left out, it stays as it is. */
+  videoId: uuid.nullable().optional(),
   action: z.enum(POST_ACTIONS),
   targets: z.array(targetInputSchema).max(20),
 });
@@ -154,13 +157,18 @@ export const templateInputSchema = z.object({
 });
 export type TemplateInput = z.infer<typeof templateInputSchema>;
 
+/** Room for a whole script. */
+const MOST_NOTES = 30_000;
 export const ideaInputSchema = z.object({
   title: shortText(200).min(1, 'Write the idea first.'),
-  notes: shortText(5000).default(''),
+  notes: shortText(MOST_NOTES).default(''),
   stage: z.enum(IDEA_STAGES).default('idea'),
+  series: shortText(120).default(''),
+  part: z.number().int().min(1).max(999).nullable().default(null),
+  details: videoTextsSchema.default({}),
 });
 export type IdeaInput = z.infer<typeof ideaInputSchema>;
-export const ideaPatchSchema = z.object({ title: shortText(200).min(1, 'An idea needs a title.'), notes: shortText(5000), stage: z.enum(IDEA_STAGES), series: shortText(120), part: z.number().int().min(1).max(999).nullable(), hidden: z.boolean() }).partial();
+export const ideaPatchSchema = z.object({ title: shortText(200).min(1, 'An idea needs a title.'), notes: shortText(MOST_NOTES), stage: z.enum(IDEA_STAGES), details: videoTextsSchema, series: shortText(120), part: z.number().int().min(1).max(999).nullable(), hidden: z.boolean() }).partial();
 export type IdeaPatch = z.infer<typeof ideaPatchSchema>;
 export const uploadMarkSchema = z.object({ ids: z.array(uuid).min(1).max(300), accountId: uuid, state: z.enum(UPLOAD_STATES) });
 export type UploadMark = z.infer<typeof uploadMarkSchema>;

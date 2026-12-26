@@ -55,7 +55,7 @@ export const targetColumns = (sql: Db) => sql`
 const viewColumns = (sql: Db) => sql`
   ${targetColumns(sql)},
   a.label as account_label, a.username as account_username, a.avatar_url as account_avatar_url, a.slot as account_slot,
-  a.status as account_status, p.source, p.title as post_title, p.media_asset_id,
+  a.status as account_status, p.source, p.idea_id, p.title as post_title, p.media_asset_id,
   m.kind as media_kind, m.duration_seconds::float8 as media_duration, m.poster_key as media_poster, m.storage_key as media_key,
   c.poster_key as cover_poster, c.storage_key as cover_key, j.run_at as next_run_at, coalesce(j.attempts, 0) as attempts,
   n.metrics, n.captured_at as metrics_at`;
@@ -98,6 +98,7 @@ export async function toTargetDto(app: App, r: ViewRow): Promise<TargetDto> {
     accountSlot: r.accountSlot,
     accountStatus: r.accountStatus,
     source: r.source,
+    videoId: r.ideaId,
     title: displayTitle(r, r.postTitle),
     caption: r.caption,
     metadata: r.platform === 'youtube' ? youtubeMetadataSchema.parse(r.metadata) : instagramMetadataSchema.parse(r.metadata),

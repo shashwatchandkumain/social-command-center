@@ -49,5 +49,12 @@ export function useOneLine(form: PlanForm, setForm: (change: (f: PlanForm) => Pl
     setUndo(null);
     setForm((f) => ({ ...f, ...undo.fields, title: undo.text }));
   }
-  return { type, finish, takeBack, reading: read !== null, understood: undo !== null, on };
+  /** The name alone, while the rest of the line is still in it. */
+  const name = read?.title ?? form.title;
+  /** A video was chosen, so there is nothing left to understand. */
+  function settle(): void {
+    setRead(null);
+    setUndo(null);
+  }
+  return { name, settle, type, finish, takeBack, reading: read !== null, understood: undo !== null, on };
 }

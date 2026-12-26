@@ -13,14 +13,14 @@ import { promptFor } from './prompt.ts';
 const count = (n: number) => `${n} ${n === 1 ? 'video' : 'videos'}`;
 
 /** One prompt out, one answer back in. */
-export function ImportDialog({ ideas, accounts, onClose }: { ideas: IdeaDto[]; accounts: AccountDto[]; onClose: () => void }) {
+export function ImportDialog({ ideas, accounts, making = false, onClose }: { ideas: IdeaDto[]; accounts: AccountDto[]; /** Asks only about what is being made. */ making?: boolean; onClose: () => void }) {
   const [text, setText] = useState('');
   const file = useRef<HTMLInputElement>(null);
   const save = useImport();
   const read = useMemo(() => parseVideos(text), [text]);
   const fresh = useMemo(() => {
     const known = new Set(ideas.map((i) => videoKey({ ...i, name: i.title })));
-    return read.videos.filter((v) => !known.has(videoKey({ ...v, series: v.series || 'Single videos' }))).length;
+    return read.videos.filter((v) => !known.has(videoKey(v))).length;
   }, [read, ideas]);
   const n = read.videos.length;
   const submit = () => {
@@ -39,7 +39,7 @@ export function ImportDialog({ ideas, accounts, onClose }: { ideas: IdeaDto[]; a
       open
       keep={text !== ''}
       onOpenChange={onClose}
-      title="Update my videos"
+      title={making ? 'What is being made' : 'Update my videos'}
       footer={
         <>
           <input
@@ -68,7 +68,7 @@ export function ImportDialog({ ideas, accounts, onClose }: { ideas: IdeaDto[]; a
         <li>
           <h3 className="text-[13px] font-medium">1. Send this to the chat where you make your videos</h3>
           <p className="mt-1 mb-3 text-[13px] text-muted">It already names the videos listed here, so the answer only brings what is new or changed.</p>
-          <Button onClick={() => void copyText(promptFor(accounts, ideas), 'Prompt')}>
+          <Button onClick={() => void copyText(promptFor(accounts, ideas, making), 'Prompt')}>
             <Copy /> Copy the prompt
           </Button>
         </li>

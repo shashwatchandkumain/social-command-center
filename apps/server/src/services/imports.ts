@@ -1,7 +1,8 @@
-import { postKey, type PlanDto, type Platform } from '@scc/shared';
+import { postKey, type PlanDto, type Platform, type VideoDetails } from '@scc/shared';
 import type { Db } from '../db.ts';
 import { cancelJobs, schedulePublish } from '../jobs/queue.ts';
 import type { HistoryItem } from '../platforms/types.ts';
+import { cluesOf, uploadWords, videoOf } from '../lib/same-video.ts';
 import { writeLog } from './activity.ts';
 
 /**
@@ -24,6 +25,7 @@ const ALIKE = 72 * HOUR;
 
 interface Plan extends Omit<PlanDto, 'scheduledAt'> {
   id: string;
+  ideaId: string | null;
   status: 'scheduled' | 'published';
   scheduledAt: Date | null;
   publishedAt: Date | null;
@@ -62,13 +64,20 @@ export async function matchPlans(sql: Db, account: AccountRef, items: HistoryIte
   const pairs = new Map<string, string>();
   if (!items.length) return pairs;
   const plans = (await sql`
-    select t.id, t.status, t.caption, t.scheduled_at, t.published_at, t.published_url, coalesce(nullif(t.title, ''), p.title) as title
+    select t.id, p.idea_id, t.status, t.caption, t.scheduled_at, t.published_at, t.published_url, coalesce(nullif(t.title, ''), p.title) as title
     from scc.post_targets t join scc.posts p on p.id = t.post_id
     where t.account_id = ${account.id} and t.platform_post_id is null and p.source = 'app'
       and (t.status = 'published' or (t.status = 'scheduled' and t.publish_method = 'manual'))
     for update of t`) as unknown as Plan[];
+  const videos = plans.some((p) => p.ideaId)
+    ? (await sql`select id, title, details from scc.ideas where user_id = ${account.userId} and (series <> '' or stage = 'ready')`).map((v) => ({ id: v.id as string, clues: cluesOf(v.title, v.details as VideoDetails) }))
+    : [];
   const options = items
-    .flatMap((item) => plans.map((plan) => ({ item, plan, score: fit(plan, item, account.platform) })))
+    .flatMap((item) => {
+      // Around the planned time, a post that clearly shows another video does not fulfil the plan.
+      const shown = videoOf(videos, uploadWords(item))?.id;
+      return plans.map((plan) => ({ item, plan, score: plan.ideaId && shown && shown !== plan.ideaId ? null : fit(plan, item, account.platform) }));
+    })
     .filter((o): o is typeof o & { score: number } => o.score !== null)
     .sort((a, b) => a.score - b.score);
   const taken = new Set<string>();

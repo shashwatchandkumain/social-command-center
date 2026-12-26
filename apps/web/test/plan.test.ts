@@ -1,11 +1,11 @@
-import type { AccountDto, PostDto, TargetDto, UserSettings } from '@scc/shared';
+import type { AccountDto, IdeaDto, PostDto, TargetDto, UserSettings } from '@scc/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isPast, planFrom, timeOn, toPost, type PlanForm } from '../src/features/plan/state.ts';
 
 const ZONE = 'Asia/Kolkata';
 const settings = { timezone: ZONE, defaultTime: '18:00' } as UserSettings;
 const accounts = [{ id: 'yt', platform: 'youtube' }, { id: 'ig', platform: 'instagram' }] as AccountDto[];
-const form = (over: Partial<PlanForm> = {}): PlanForm => ({ title: ' Goa vlog ', notes: 'Beach first ', accounts: ['yt', 'ig'], when: { date: '2026-12-26', time: '18:00' }, own: null, ...over });
+const form = (over: Partial<PlanForm> = {}): PlanForm => ({ title: ' Goa vlog ', notes: 'Beach first ', videoId: null, accounts: ['yt', 'ig'], when: { date: '2026-12-26', time: '18:00' }, own: null, ...over });
 const t = (accountId: string, over: Partial<TargetDto> = {}) =>
   ({ id: accountId, accountId, title: 'Goa vlog', caption: 'Beach first', metadata: { tags: ['goa'] }, coverAssetId: null, publishMethod: 'manual', status: 'scheduled', scheduledAt: '2026-12-26T12:30:00.000Z', platformPostId: null, ...over }) as TargetDto;
 const post = (...targets: TargetDto[]) => ({ id: 'p', media: null, targets }) as unknown as PostDto;
@@ -44,6 +44,16 @@ describe('planning a post', () => {
     // What is already out, or waiting on YouTube, is not part of the form.
     expect(planFrom(post(t('yt', { status: 'published' }), t('ig')), ZONE)!.accounts).toEqual(['ig']);
     expect(planFrom(post(t('yt', { platformPostId: 'v' }), t('ig')), ZONE)!.accounts).toEqual(['ig']);
+  });
+
+  it('gives each platform the texts of the video, and keeps them if the list is not there', () => {
+    const video = { id: 'v', title: 'Bus Driver', notes: 'n', details: { youtubeTitle: 'I lost his bus', description: 'About the bus', caption: 'Would you ride?' } } as unknown as IdeaDto;
+    const body = toPost(form({ videoId: 'v' }), accounts, null, ZONE, video);
+    expect(body).toMatchObject({ title: 'I lost his bus', videoId: 'v', targets: [{ caption: 'About the bus' }, { title: 'I lost his bus', caption: 'Would you ride?' }] });
+    const saved = { ...post(t('yt', { caption: 'About the bus' }), t('ig', { caption: 'Would you ride?' })), videoId: 'v' } as PostDto;
+    const again = planFrom(saved, ZONE)!;
+    expect(again.videoId).toBe('v');
+    expect(toPost(again, accounts, saved, ZONE).targets.map((x) => x.caption)).toEqual(['About the bus', 'Would you ride?']);
   });
 
   it('refuses the past, except for the time an overdue plan already has', () => {

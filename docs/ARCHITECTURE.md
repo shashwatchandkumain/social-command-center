@@ -66,7 +66,7 @@ Each account in a post is its own *target* with its own caption, time, status an
 
 ## The list of videos
 
-A video is a row in `scc.ideas` with a series. `packages/shared/src/videos.ts` reads a pasted answer entry by entry, so words around it, a missing end or one broken entry do not cost the rest. An import adds and fills in, and never deletes. The same series and part number is the same video. `scc.idea_uploads` holds only what the user said about an account. Without a row, `lib/same-video.ts` looks for a post with that title, or an Instagram caption that starts the same way, each time the list is read. It wants 80% of the words to agree and never mixes up part numbers.
+A video is a row in `scc.ideas`. `packages/shared/src/videos.ts` reads a pasted answer entry by entry, so words around it, a missing end or one broken entry do not cost the rest. An import adds and fills in, and never deletes. The same series and part number is the same video. `scc.idea_uploads` holds only what the user said about an account. A post made from the list keeps the video in `scc.posts.idea_id`, and that link decides. Without either, `lib/same-video.ts` looks for a post with that title, or an Instagram caption that starts the same way, each time the list is read. It wants 80% of the words to agree and never mixes up part numbers. “Not uploaded” takes back what was found until then, and a later upload counts again.
 
 ## Notifications
 

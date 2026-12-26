@@ -34,6 +34,16 @@ export function likeness(clues: Clues, post: ReturnType<typeof uploadWords>): nu
   return best >= 0.8 ? best : 0;
 }
 
+/** The video a post shows, if it is clearly one of these. */
+export function videoOf<T extends { clues: Clues }>(videos: T[], post: ReturnType<typeof uploadWords>): T | null {
+  let [found, best]: [T | null, number] = [null, 0];
+  for (const v of videos) {
+    const score = likeness(v.clues, post);
+    if (score > best) [found, best] = [v, score];
+  }
+  return found;
+}
+
 const partOf = (w: string[]) => w.find((x, i) => w[i - 1] === 'part' && /^\d+$/.test(x));
 /** Shared words against all words of both. */
 function alike(a: string[], b: string[]): number {
